@@ -6,7 +6,7 @@
  "display": "standalone",
  "background_color": "#ffffff",
  "theme_color": "#173f2b",
- "description": "High-protein, cheese-free GLP-1 friendly recipes, meal planner and grocery list.",
+ "description": "High-protein GLP-1 friendly recipes, meal planner and grocery list.",
  "icons": [
   {
    "src": "icons/icon-192.png",

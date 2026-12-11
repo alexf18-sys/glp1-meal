@@ -22,7 +22,6 @@ From the project folder: `python3 build_standalone.py` then `node render_icons.j
 
 ## Live site
 
-- Main app (no cheese): https://alexf18-sys.github.io/glp1-meal/
-- Cheese edition: https://alexf18-sys.github.io/glp1-meal/cheese/
+- App: https://alexf18-sys.github.io/glp1-meal/
 
 Every push to `main` redeploys through `.github/workflows/pages.yml`.
