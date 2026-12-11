@@ -347,6 +347,10 @@ footer p{max-width:90ch;margin:0 0 6px}
 :root.kid .chips#types button[aria-pressed=true]{background:#8a5cc8;border-color:#8a5cc8}
 :root.kid .mr i::after{background:linear-gradient(90deg,#9fdcc4,#8a5cc8)}
 :root.kid .who button[aria-pressed=true]{background:linear-gradient(90deg,#ff8fab,#b993f0)}
+.krow{display:grid;grid-template-columns:1.4fr 1.4fr;gap:4px 12px;align-items:end;padding:12px 0;border-bottom:1px solid var(--line)}
+.krow .chk,.krow .fine{grid-column:1/-1;margin:0}.krow .btn{justify-self:start}
+.who .kset{padding:6px 9px;display:inline-flex;align-items:center}
+.gstap{margin:0 0 6px}.gstap+.fine{margin-top:0}
 </style>
 </head>
 <body>
@@ -978,7 +982,7 @@ for(const [name,ing,lead] of [['Peanut Introduction: Oatmeal with Thinned Peanut
  ['Peanut Introduction: Banana Mash with Peanut Butter',[['banana',60],['pb',4]],'Mash ripe banana and stir in 1–2 tsp smooth peanut butter thinned with warm water.'],
  ['Peanut Introduction: Yogurt with Peanut Butter',[['wholeyog',60],['pb',4]],'Stir 1–2 tsp smooth peanut butter, thinned with warm water, into plain whole-milk yogurt.']])
  K({type:'Purée',fm:'puree',fmtN:'Allergen introduction',name,ing,kid:'s1',tx:'smooth purée',st:[lead,'Offer a small taste on a spoon early in the day, then watch her for 2 hours.','Once it’s tolerated, keep peanut in her diet about 3 times a week (about 2 tsp of peanut butter a time).','Never give whole peanuts, nuts, or thick spoonfuls of nut butter: they are choking hazards.'],
-  kn:['If Amelia has severe eczema or an egg allergy, talk to her pediatrician before the first peanut taste.'],fzK:NOFZ('Make it fresh each time.')});
+  kn:['If your baby has severe eczema or an egg allergy, talk to her pediatrician before the first peanut taste.'],fzK:NOFZ('Make it fresh each time.')});
 
 /* 9–12 months: finger foods, mash-ups and breakfasts */
 const PN={chicken:'Chicken',thigh:'Chicken Thigh',turkey:'Turkey',gturkey:'Turkey',gbeef:'Beef',sirloin:'Steak',pork:'Pork',salmon:'Salmon',cod:'Fish',shrimp:'Shrimp',tofu:'Tofu',egg:'Egg',lentils:'Lentil',bblack:'Black Bean',deli:'Turkey'};
@@ -1164,9 +1168,12 @@ const SHUF='<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="
 const VIEWS=[['today','Today'],['recipes','Recipes'],['planner','Meal planner'],['grocery','Grocery list'],['favorites','Favorites']];
 /* ---------- family profiles ---------- */
 const lsGet=k=>{try{return localStorage.getItem(k)}catch(e){return null}};
-const FAMILY=!!window.FAMILY,PROF=FAMILY&&lsGet('glp1f-profile')==='am'?'am':'sa',KID=FAMILY&&PROF==='am';
-let AGE=STN[lsGet('glp1f-am-age')]?lsGet('glp1f-am-age'):'nb';
-const KP=FAMILY?`glp1f-${PROF}-`:'glp1-',WHO=KID?'Amelia':FAMILY?'Sean & Alexa':'',REPO='alexf18-sys/glp1-meal';
+const FAMILY=!!window.FAMILY;
+/* children: the first is always id 'am' (default name Amelia); others can share the first child's favorites, planner and list */
+const KIDS=(()=>{let a=[];try{a=JSON.parse(lsGet('glp1f-kids')||'[]')}catch(e){}a=Array.isArray(a)?a.filter(k=>k&&/^(am|k\d{1,6})$/.test(k.id)).map(k=>({id:k.id,name:String(k.name||'').trim().slice(0,30)||'Child',own:k.id==='am'||!!k.own})):[];if(!a.length||a[0].id!=='am')a=[{id:'am',name:'Amelia',own:true},...a.filter(k=>k.id!=='am')];return a})();
+const PROF=FAMILY&&KIDS.some(k=>k.id===lsGet('glp1f-profile'))?lsGet('glp1f-profile'):'sa',KID=FAMILY&&PROF!=='sa',KIDO=KIDS.find(k=>k.id===PROF),KNAME=KIDO?.name||'Amelia';
+const AGEK=`glp1f-${PROF}-age`;let AGE=STN[lsGet(AGEK)]?lsGet(AGEK):'nb';
+const KP=FAMILY?`glp1f-${KID&&!KIDO.own?'am':PROF}-`:'glp1-',WHO=KID?KNAME:FAMILY?'Sean & Alexa':'',REPO='alexf18-sys/glp1-meal';
 if(KID)document.documentElement.classList.add('kid');
 let UNI=null;const U=()=>UNI||(UNI=R.filter(r=>!r.gone&&(KID?!!r.kid:!r.kid)));
 const grp=r=>r.kid?STN[r.kid][1]:r.custom?(r.custom.shared?'Shared recipe':'Your recipe'):G[r.g].n;
@@ -1183,7 +1190,7 @@ const isMac=/Mac|iPhone|iPad/.test(navigator.platform||navigator.userAgent);
 const MOD=isMac?'⌘':'Ctrl';
 $('modk').textContent=$('modk2').textContent=MOD+' K';
 let kst=KID?AGE:'',type='All',shown=30,list=[],view='today',cur=null,serv=1,tgt=null,tm;
-const blank=()=>({people:FAMILY&&!KID?2:1,tk:KID?kref(AGE).kcal:1400,tp:KID?kref(AGE).p:100,days:DAYS.map(()=>({B:[],L:[],D:[],S:[]})),chk:{},favs:[],custom:[]});
+const blank=()=>({people:FAMILY&&!KID?2:1,tk:KID?kref(AGE).kcal:1400,tp:KID?kref(AGE).p:100,days:DAYS.map(()=>({B:[],L:[],D:[],S:[]})),chk:{},favs:[],custom:[],staples:0});
 let plan=blank(),canSave=true;
 /* added & shared recipes: saved by a stable uid, since their place in the list can change */
 const UID=new Map();
@@ -1209,7 +1216,7 @@ const dayIds=d=>Object.keys(MEALS).flatMap(m=>d[m]);
 const sumN=ids=>{const s={kcal:0,p:0,c:0,f:0,fib:0,fe:0,ca:0};for(const id of ids)for(const k in s)s[k]+=R[id].n[k];return s};
 
 /* sync */
-const planData=()=>{const o=ser();return{people:plan.people,tk:plan.tk,tp:plan.tp,days:o.days,chk:plan.chk,favs:o.favs,custom:plan.custom||[]}};
+const planData=()=>{const o=ser();return{people:plan.people,tk:plan.tk,tp:plan.tp,days:o.days,chk:plan.chk,favs:o.favs,custom:plan.custom||[],staples:plan.staples||0}};
 let sync='connecting',sdoc=null,wTimer=null,writing=false,dirty=false;
 function savePlan(){plan.favs=[...favs];try{localStorage.setItem(KP+'plan',JSON.stringify(ser()))}catch(e){canSave=false}if(sync==='synced'){dirty=true;clearTimeout(wTimer);wTimer=setTimeout(push,700)}}
 async function push(){if(writing||!dirty||!sdoc)return;writing=true;dirty=false;
@@ -1255,7 +1262,7 @@ function advHtml(r){const n=r.n,ref=r.kid?kref(r.kid):DREF,f=v=>v>=100?Math.roun
  <p class="fine">${est}; herbs, spices and sauces aren’t counted. Fortified foods and brands vary, so check labels.${r.kid?' Needs are US Dietary Reference Intakes for the age group.':''}</p></details>`}
 /* ---------- kid notes ---------- */
 function kidNotes(r){const o=[],s=r.kid,n=r.n,ks=r.ing.map(x=>x[0]),ref=kref(s);
- if(s==='nb'||s==='yi')o.push('Breast milk or formula is all Amelia needs until about 6 months: no water, juice, cereal in the bottle, or honey.');
+ if(s==='nb'||s==='yi')o.push(`Breast milk or formula is all ${KNAME} needs until about 6 months: no water, juice, cereal in the bottle, or honey.`);
  if(ks.includes('breastmilk')&&['nb','yi','s1','s2'].includes(s))o.push('Breastfed babies need vitamin D drops (400 IU a day) from the first days. Ask her pediatrician which one to use.');
  if(ks.includes('formula'))o.push('Use an iron-fortified infant formula. Never water it down or make homemade formula.');
  if(s==='s1'||s==='s2')o.push('No honey before 12 months, and no added salt or sugar. Milk feeds stay her main food until her first birthday.');
@@ -1264,7 +1271,7 @@ function kidNotes(r){const o=[],s=r.kid,n=r.n,ks=r.ing.map(x=>x[0]),ref=kref(s);
  if(n.fe>=1&&r.type!=='Feeding')o.push(`${Math.round(n.fe*10)/10} mg iron (${Math.round(n.fe/ref.fe*100)}% of a day’s need). Serving it with fruit or vegetables rich in vitamin C helps her absorb more.`);
  if(n.na>ref.na*.3&&r.type!=='Feeding')o.push('Sodium is on the higher side for her age: use no-salt broth and canned goods, and skip added salt.');
  for(const x of r.kn||[])o.push(x);
- o.push('General guidance based on AAP, CDC and USDA advice. Amelia’s pediatrician knows best for her.');return o}
+ o.push(`General guidance based on AAP, CDC and USDA advice. ${KNAME}’s pediatrician knows best.`);return o}
 /* ---------- cute kid illustrations ---------- */
 const KC={breastmilk:'#fff7ea',formula:'#fff1d4',oatcereal:'#ecdcb9',wholemilk:'#ffffff',wholeyog:'#fbf6ee',avocado:'#a9cf63',prunes:'#6b3446',pb:'#c98b4b',wwpasta:'#efc779',wwbread:'#cf9d5e',applesauce:'#f3dc9f',potato:'#efdcaa'};
 const SCOL={nb:'#ffd9e4',yi:'#ffe6cf',s1:'#fff1bd',s2:'#d9f3e5',tod:'#dbeafd',pre:'#e8defc',big:'#ffdccf'};
@@ -1286,11 +1293,34 @@ function kidPlate(r){const rnd=rng(r.id*2654435761+11),o=[],bg=SCOL[r.kid]||'#ff
  return `<svg class="pl" viewBox="0 0 200 128" preserveAspectRatio="xMidYMid meet" aria-hidden="true">${o.join('')}</svg>`}
 /* ---------- profile switcher ---------- */
 if(FAMILY){const bar=document.querySelector('.bar'),w=document.createElement('div');w.className='who';w.setAttribute('role','group');w.setAttribute('aria-label','Whose meals');
- w.innerHTML=[['sa','Sean & Alexa'],['am','Amelia']].map(([k,n])=>`<button type="button" data-p="${k}" aria-pressed="${k===PROF}">${k==='am'?'<i>♥</i>':''}${n}</button>`).join('');
- bar.insertBefore(w,$('openPal'));w.addEventListener('click',e=>{const b=e.target.closest('[data-p]');if(!b||b.dataset.p===PROF)return;try{localStorage.setItem('glp1f-profile',b.dataset.p)}catch(x){}location.reload()});
- const br=document.querySelector('.brand');br.querySelector('b').textContent='Family meal library';br.querySelector('small').textContent=KID?'Amelia’s menu':'Sean & Alexa';
+ w.innerHTML=[['sa','Sean & Alexa'],...KIDS.map(k=>[k.id,k.name])].map(([k,n])=>`<button type="button" data-p="${k}" aria-pressed="${k===PROF}">${k!=='sa'?'<i>♥</i>':''}${esc(n)}</button>`).join('')+`<button type="button" class="kset" id="kset" aria-label="Manage children" title="Manage children"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>`;
+ bar.insertBefore(w,$('openPal'));w.addEventListener('click',e=>{if(e.target.closest('#kset'))return showKids();const b=e.target.closest('[data-p]');if(!b||b.dataset.p===PROF)return;try{localStorage.setItem('glp1f-profile',b.dataset.p)}catch(x){}location.reload()});
+ const br=document.querySelector('.brand');br.querySelector('b').textContent='Family meal library';br.querySelector('small').textContent=KID?`${KNAME}’s menu`:'Sean & Alexa';
  if(KID)br.querySelector('svg').outerHTML='<svg width="34" height="34" viewBox="0 0 40 40" aria-hidden="true"><circle cx="10" cy="10" r="7" fill="#f7b7c8"/><circle cx="30" cy="10" r="7" fill="#f7b7c8"/><circle cx="20" cy="22" r="16" fill="#ffe3ea"/><circle cx="14" cy="20" r="2" fill="#4a3350"/><circle cx="26" cy="20" r="2" fill="#4a3350"/><ellipse cx="20" cy="27" rx="5" ry="4" fill="#fff"/><circle cx="20" cy="25.5" r="1.6" fill="#4a3350"/><circle cx="10" cy="26" r="2.5" fill="#ff9fb3" opacity=".6"/><circle cx="30" cy="26" r="2.5" fill="#ff9fb3" opacity=".6"/></svg>';
- document.querySelector('#openPal span').textContent=KID?'Search Amelia’s foods or jump anywhere':'Search recipes or jump anywhere';if(KID)$('q').placeholder='Search “sweet potato”, “iron-rich”, “finger food”, “freezer”…'}
+ document.querySelector('#openPal span').textContent=KID?`Search ${KNAME}’s foods or jump anywhere`:'Search recipes or jump anywhere';if(KID)$('q').placeholder='Search “sweet potato”, “iron-rich”, “finger food”, “freezer”…'}
+/* ---------- manage children (family edition) ---------- */
+function showKids(){let list=KIDS.map(k=>({...k,age:(()=>{const a=lsGet(`glp1f-${k.id}-age`);return STN[a]?a:'nb'})()}));
+ let d=$('kidsdlg');if(!d){d=document.createElement('div');d.className='dlg';d.id='kidsdlg';d.setAttribute('role','dialog');d.setAttribute('aria-modal','true');d.setAttribute('aria-labelledby','kdt');document.body.append(d);
+  d.addEventListener('click',e=>{if(e.target===d)d.hidden=true})}
+ const draw=()=>{d.innerHTML=`<div class="ardlg kdlg"><div class="arh"><h2 id="kdt">Children</h2><button type="button" class="ib" data-kx aria-label="Close"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg></button></div>
+ <p class="arp">Rename a child, set their age, or add another. Each extra child can have their own favorites, planner and grocery list, or share ${esc(list[0].name||'the first child')}’s.</p>
+ ${list.map((k,i)=>`<div class="krow" data-i="${i}"><label class="fld"><span>Name</span><input data-f="name" value="${esc(k.name)}" maxlength="30" placeholder="Child’s name"></label>
+  <label class="fld"><span>Age</span><select data-f="age">${ST.map(([s,n,a])=>`<option value="${s}"${s===k.age?' selected':''}>${n} · ${a}</option>`).join('')}</select></label>
+  ${i?`<label class="chk"><input type="checkbox" data-f="own"${k.own?' checked':''}> Own favorites, planner & grocery list</label><button type="button" class="btn sm" data-krm="${i}">Remove</button>`:'<p class="fine">First child: always has their own favorites, planner and list.</p>'}</div>`).join('')}
+ <p class="arerr" id="kerr" role="alert"></p>
+ <div class="row"><button type="button" class="btn pri" data-ksave>Save</button><button type="button" class="btn" data-kadd>＋ Add a child</button></div></div>`};
+ const read=()=>{for(const row of d.querySelectorAll('.krow')){const k=list[+row.dataset.i];k.name=row.querySelector('[data-f=name]').value.trim();k.age=row.querySelector('[data-f=age]').value;const o=row.querySelector('[data-f=own]');if(o)k.own=o.checked}};
+ d.onclick=e=>{if(e.target===d||e.target.closest('[data-kx]')){d.hidden=true;return}
+  if(e.target.closest('[data-kadd]')){read();let n=2;while(list.some(k=>k.id==='k'+n))n++;list.push({id:'k'+n,name:'',own:true,age:'nb'});draw();[...d.querySelectorAll('.krow [data-f=name]')].pop().focus();return}
+  const rm=e.target.closest('[data-krm]');if(rm){read();list.splice(+rm.dataset.krm,1);draw();return}
+  if(e.target.closest('[data-ksave]')){read();if(list.some(k=>!k.name)){$('kerr').textContent='Give every child a name.';return}
+   try{localStorage.setItem('glp1f-kids',JSON.stringify(list.map(({id,name,own})=>({id,name,own:id==='am'||own}))));for(const k of list)localStorage.setItem(`glp1f-${k.id}-age`,k.age);
+    if(PROF!=='sa'&&!list.some(k=>k.id===PROF))localStorage.setItem('glp1f-profile','sa')}catch(x){}location.reload()}};
+ draw();d.hidden=false;d.querySelector('[data-f=name]').focus()}
+/* ---------- kitchen staples (hidden from the grocery list when ticked) ---------- */
+const STK=new Set(['oil','butter','flour','sugar','honey','soysauce']);
+const STRE=/\b(salt|pepper|five-spice|mustard|seasoning|vinegar|cayenne|chili flakes|chili powder|cinnamon|cornstarch|dried|garam masala|garlic powder|onion powder|ground (coriander|cumin)|cumin|herbes de provence|honey|paprika|ras el hanout|oil|sesame seeds|soy sauce|tamari|fish sauce|hot sauce|sriracha|sumac|turmeric|za'atar|tomato paste|water|vanilla|baking (soda|powder)|spices?|oregano|thyme|nutmeg|bay leaf|bay leaves)\b/i;
+const isStaple=it=>it.key==='salt'||(it.key.startsWith('f:')?STRE.test(it.key.slice(2).split('|')[0])&&!/\b(fresh|chopped|minced|sliced|juice|zest)\b/i.test(it.key):it.key.startsWith('c:')?(()=>{const p=parseIng(it.key.slice(2));return p.k?STK.has(p.k):STRE.test(it.key)})():STK.has(it.key));
 
 
 /* toast */
@@ -1405,7 +1435,7 @@ function setView(v){if(!VIEWS.some(x=>x[0]===v))v='today';if(v!==view)window.scr
 function refresh(){badges();if(view==='today')drawToday();else if(view==='planner')drawPlan();else if(view==='grocery')drawGroc();else if(view==='favorites')drawFavs();else if(view==='recipes'&&$('fv').checked)run()}
 function ring(v,t,c){const p=t?Math.min(1,v/t):0,R0=30,C=2*Math.PI*R0;return `<svg width="76" height="76" viewBox="0 0 76 76" aria-hidden="true"><circle cx="38" cy="38" r="${R0}" fill="none" stroke="var(--line)" stroke-width="9"/><circle cx="38" cy="38" r="${R0}" fill="none" stroke="${c}" stroke-width="9" stroke-linecap="round" stroke-dasharray="${(C*p).toFixed(1)} ${C.toFixed(1)}" transform="rotate(-90 38 38)"/></svg>`}
 function drawToday(){const h=new Date().getHours(),ti=todayIdx(),d=plan.days[ti],s=sumN(dayIds(d));
- $('greet').textContent=(h<12?'Good morning':h<18?'Good afternoon':'Good evening')+(KID?', Amelia':FAMILY?', Sean & Alexa':'');
+ $('greet').textContent=(h<12?'Good morning':h<18?'Good afternoon':'Good evening')+(KID?', '+KNAME:FAMILY?', Sean & Alexa':'');
  $('tdate').textContent=new Date().toLocaleDateString(undefined,{weekday:'long',month:'long',day:'numeric'});
  $('tmeals').innerHTML=Object.entries(MEALS).map(([m,mn])=>{const ids=d[m];if(!ids.length)return `<button type="button" class="mslot add" data-pick="${ti}|${m}">${IC.plus.replace('<svg','<svg width="22" height="22"')}<span>Add ${mn.toLowerCase()}</span></button>`;
   const r=R[ids[0]];return `<button type="button" class="mslot" data-open="${r.id}"><div class="th">${plate(r)}</div><div class="t"><h4>${mn}${ids.length>1?` · +${ids.length-1} more`:''}</h4><p>${esc(r.name)}</p></div></button>`}).join('');
@@ -1453,11 +1483,12 @@ function grocery(){const n=Math.max(1,+plan.people||1),G1={},F1={},S1=new Set(),
  for(const sp of S1)out[5].items.push({key:'s:'+sp,t:`For side dishes: ${sp}`});
  for(const l in C1)out[7].items.push({key:'c:'+l,t:l+(C1[l]>1?` (×${C1[l]})`:'')});
  if(Object.keys(G1).length&&!KID)out[5].items.push({key:'salt',t:'Salt and black pepper'});
- for(const o of out)if(o!==out[7])o.items.sort((a,b)=>a.t.localeCompare(b.t));return out.filter(o=>o.items.length)}
+ for(const o of out)if(o!==out[7])o.items.sort((a,b)=>a.t.localeCompare(b.t));const hid=[];if(plan.staples)for(const o of out)o.items=o.items.filter(it=>isStaple(it)?(hid.push(it.t.split(':')[0]),false):true);const res=out.filter(o=>o.items.length);res.hid=hid;return res}
 let gl=[];
 function drawGroc(){gl=grocery();const n=Math.max(1,+plan.people||1),all=gl.reduce((a,o)=>a+o.items.length,0),done=gl.reduce((a,o)=>a+o.items.filter(it=>plan.chk[it.key]).length,0);
  $('groc').innerHTML=`<div class="vhead"><div><h2>Grocery list</h2><p id="gmsg" role="status">${all?`${done} of ${all} items in the cart · for ${n} ${n>1?'people':'person'} (change on the planner) · grain and bean amounts are cooked, with dry or canned equivalents`:'Your list is empty. Add meals on the <a href="#planner">Meal planner</a> and their ingredients gather here.'}</p></div>
- <div class="row"><button type="button" class="btn pri" id="gcopy">${IC.copy}Copy list</button><button type="button" class="btn" id="gclr">Uncheck all</button></div></div>
+ <div class="row"><label class="chk gstap"><input type="checkbox" id="gstap"${plan.staples?' checked':''}> We have kitchen staples</label><button type="button" class="btn pri" id="gcopy">${IC.copy}Copy list</button><button type="button" class="btn" id="gclr">Uncheck all</button></div></div>
+ ${plan.staples&&gl.hid.length?`<p class="fine">Not listed, since you have them: ${esc([...new Set(gl.hid)].join(', '))}. Untick “We have kitchen staples” to include them.</p>`:''}
  ${all?`<div class="gprog"><i style="--w:${done/all*100}%"></i></div>`:''}
  <div class="gcols">${gl.map(o=>`<div class="gcat"><h3>${esc(o.c)}<small>${o.items.filter(it=>!plan.chk[it.key]).length} left</small></h3>${o.items.map(it=>`<label class="gi${plan.chk[it.key]?' done':''}"><input type="checkbox" data-g="${esc(it.key)}"${plan.chk[it.key]?' checked':''}><span>${esc(it.t)}</span></label>`).join('')}</div>`).join('')}</div>`}
 function copyList(){const n=Math.max(1,+plan.people||1);gl=grocery();const txt=`Grocery list (${n} ${n>1?'people':'person'})\n`+gl.map(o=>`\n${o.c}\n`+o.items.filter(it=>!plan.chk[it.key]).map(it=>`- ${it.t}`).join('\n')).join('\n');
@@ -1653,10 +1684,10 @@ function shareCustom(r){const c={...r.custom};delete c.shared;const json=JSON.st
 $('arx').addEventListener('click',()=>$('addr').hidden=true);$('addr').addEventListener('click',e=>{if(e.target.id==='addr')$('addr').hidden=true});
 $('addRec').addEventListener('click',()=>showAdd());
 $('stages').addEventListener('click',e=>{const b=e.target.closest('[data-st]');if(!b)return;kst=b.dataset.st;type='All';drawTypes();run()});
-if(KID){const sel=id=>`<label class="agesel">Amelia is<select id="${id}">${ST.map(([k,n,a])=>`<option value="${k}"${k===AGE?' selected':''}>${n} · ${a}</option>`).join('')}</select></label>`;
+if(KID){const sel=id=>`<label class="agesel">${esc(KNAME)} is<select id="${id}">${ST.map(([k,n,a])=>`<option value="${k}"${k===AGE?' selected':''}>${n} · ${a}</option>`).join('')}</select></label>`;
  document.querySelector('#v-today .vhead .row').insertAdjacentHTML('afterbegin',sel('tage'));document.querySelector('#v-planner .pctl').insertAdjacentHTML('afterbegin',sel('page'));
- document.querySelector('#v-today .vhead[style] p').textContent='Foods for Amelia’s stage, refreshed each day.';
- for(const id of ['tage','page'])$(id).addEventListener('change',()=>{AGE=$(id).value;for(const x of ['tage','page'])$(x).value=AGE;try{localStorage.setItem('glp1f-am-age',AGE)}catch(e){}
+ document.querySelector('#v-today .vhead[style] p').textContent=`Foods for ${KNAME}’s stage, refreshed each day.`;
+ for(const id of ['tage','page'])$(id).addEventListener('change',()=>{AGE=$(id).value;for(const x of ['tage','page'])$(x).value=AGE;try{localStorage.setItem(AGEK,AGE)}catch(e){}
   const rf=kref(AGE);plan.tk=rf.kcal;plan.tp=rf.p;$('pk').value=plan.tk;$('ppr').value=plan.tp;savePlan();kst=AGE;type='All';drawTypes();run();refresh();toast(`Showing foods for ${STN[AGE][1].toLowerCase()} (${STN[AGE][2]})`)})}
 
 for(const id of ['fk','fpr'])$(id).addEventListener('input',()=>{clearTimeout(tm);tm=setTimeout(run,250)});
@@ -1687,7 +1718,7 @@ $('v-planner').addEventListener('drop',e=>{const s=e.target.closest('[data-slot]
 $('v-planner').addEventListener('dragend',()=>{drag=null;for(const x of document.querySelectorAll('.slot.over'))x.classList.remove('over')});
 $('v-grocery').addEventListener('click',e=>{if(e.target.closest('#gclr')){const chk={...plan.chk};plan.chk={};savePlan();refresh();toast('All items unchecked',()=>{plan.chk=chk;savePlan();refresh()});return}
  if(e.target.closest('#gcopy'))copyList()});
-$('v-grocery').addEventListener('change',e=>{const g=e.target.dataset?.g;if(g==null)return;if(e.target.checked)plan.chk[g]=1;else delete plan.chk[g];savePlan();drawGroc();badges()});
+$('v-grocery').addEventListener('change',e=>{if(e.target.id==='gstap'){plan.staples=e.target.checked?1:0;savePlan();drawGroc();badges();return}const g=e.target.dataset?.g;if(g==null)return;if(e.target.checked)plan.chk[g]=1;else delete plan.chk[g];savePlan();drawGroc();badges()});
 const typing=e=>/INPUT|SELECT|TEXTAREA/.test(e.target.tagName)||e.target.isContentEditable;
 document.addEventListener('keydown',e=>{
  if((e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==='k'){e.preventDefault();$('pal').hidden?openPal():closePal();return}
