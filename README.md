@@ -14,7 +14,7 @@ This folder is a complete, installable web app (a "PWA"). It works offline after
 - **Android:** open in Chrome → ⋮ → Install app.
 - **Windows/Mac:** open in Chrome or Edge → click the install icon in the address bar (or ⋮ → Cast, save and share → Install page as app). On a Mac in Safari: File → Add to Dock.
 
-Note: this copy does not sync between devices. The version hosted on claude.ai syncs for people signed in to Claude.
+Each household saves to `data/<household>.json` in this repo, so every device opens the same plans, favorites, grocery lists and children (see "Saving to GitHub" below).
 
 ## Rebuild
 
@@ -22,14 +22,26 @@ From the project folder: `python3 build_standalone.py` then `node render_icons.j
 
 ## Live site
 
-- App: https://alexf18-sys.github.io/glp1-meal/
-- Family edition (Sean & Alexa, plus Amelia's baby and kid foods): https://alexf18-sys.github.io/glp1-meal/family/
+- Marisa & Alex: https://alexf18-sys.github.io/glp1-meal/
+- Sean & Alexa (with Amelia): https://alexf18-sys.github.io/glp1-meal/sean&alexa/ (the old `/family/` link forwards there)
 
-Every push to `main` redeploys through `.github/workflows/pages.yml`.
+Every push to `main` redeploys through `.github/workflows/pages.yml`, except saves to `data/`, which the app reads straight from GitHub.
 
-## Family edition
+## Households and children
 
-`/family/` has a switcher at the top for **Sean & Alexa** (shared favorites, planner and grocery list) and **Amelia**. Amelia's side is a separate database of about 950 foods from newborn milk feeds to big-kid meals, filterable by age and allergen, with nutrition compared to her age group's needs. Everything is saved on the device it was used on.
+Each household has a switcher at the top: the adults (shared favorites, planner and grocery list) and one button per child. The gear button opens **Children**: rename or remove a child, set their age, or add another. A household can have no children and add them later. Each extra child either has their own favorites, planner and grocery list, or shares the first child's. Children get a separate database of about 950 foods, from newborn milk feeds to big-kid meals, with age-based nutrition targets.
+
+## Saving to GitHub
+
+Click the status line at the bottom of the sidebar ("Saved on this device · Connect GitHub"), then paste a GitHub fine-grained token:
+
+1. GitHub → Settings → Developer settings → Fine-grained tokens → Generate new token.
+2. Repository access: Only select repositories → `alexf18-sys/glp1-meal`.
+3. Repository permissions → Contents: Read and write.
+
+Do this once on each device. The token stays in that browser only. Devices without a token still show what's saved, but their changes stay on that device. When two devices change the same person's plan, the most recent save wins.
+
+**This repository is public, so anyone can read the saved plans, favorites, and children's names and ages.**
 
 ## Shared recipe book
 
