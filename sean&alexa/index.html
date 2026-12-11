@@ -355,6 +355,113 @@ footer p{max-width:90ch;margin:0 0 6px}
 #sync[role=button]{cursor:pointer;border-radius:8px}#sync[role=button]:hover span{text-decoration:underline}
 .ghwarn{background:#fff6e5;border:1px solid #f1d9a6;border-radius:10px;padding:8px 10px;color:#6b4e12}
 .ghsteps{margin:8px 0 12px 20px;font-size:14px;line-height:1.5}.ghsteps a{color:inherit}
+/* ---------- redesign polish ---------- */
+:root{--ok:light-dark(#2e8b57,#6fd39a);--okSoft:light-dark(#e3f3e9,#173325)}
+:root.kid{--ok:light-dark(#2f9e6e,#7fdcae)}
+/* press feedback */
+@media(prefers-reduced-motion:no-preference){.btn:active,.chips button:active,.wkstrip button:active,.seg button:active{transform:scale(.97)}.wkstrip button,.seg button{transition:background-color .15s,border-color .15s,transform .12s}}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+/* GLP-1 fit: a high score is good, so it is green */
+.fit i::after{background:var(--ok)}
+/* week strip (Today) and day tabs (phone planner) */
+.wkh{display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin:4px 0 10px}
+.wkh h3{font-size:19px}
+.lg{display:flex;gap:14px;font-size:12.5px;color:var(--mute)}
+.lg i{display:inline-block;width:12px;height:5px;border-radius:3px;margin-right:6px;vertical-align:middle;background:var(--ok)}
+.lg i.p{background:var(--tom)}
+.wkstrip{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:8px;margin-bottom:18px}
+.wkstrip button{display:flex;flex-direction:column;gap:6px;min-height:44px;padding:10px 11px 9px;border:1px solid var(--line);border-radius:12px;background:var(--card);text-align:left;color:var(--ink)}
+.wkstrip button:hover{border-color:color-mix(in srgb,var(--band) 40%,var(--line))}
+.wkstrip button[aria-selected=true]{border-color:var(--band);box-shadow:0 0 0 1px var(--band);background:var(--okSoft)}
+:root.kid .wkstrip button[aria-selected=true]{border-color:#ff8fab;box-shadow:0 0 0 1px #ff8fab;background:light-dark(#fff2f6,#2a1f2e)}
+.wkstrip .dh{display:flex;align-items:baseline;justify-content:space-between;gap:4px}
+.wkstrip b{font-weight:650;font-size:14.5px}
+.wkstrip small{font-size:12px;color:var(--mute)}
+.wkstrip .is-today small{color:var(--tomInk);font-weight:600}
+.wkstrip .m{display:block;height:5px;border-radius:3px;background:var(--line);overflow:hidden}
+.wkstrip .m i{display:block;height:100%;width:var(--w);background:var(--ok);border-radius:3px}
+.wkstrip .m.p i{background:var(--tom)}
+.wkstrip .m.over i{background:repeating-linear-gradient(135deg,var(--ok) 0 5px,color-mix(in srgb,var(--ok) 55%,transparent) 5px 8px)}
+.wkstrip em{font-style:normal;font-size:12.5px;color:var(--mute);font-variant-numeric:tabular-nums}
+.dtabs{display:none}
+/* Today: calmer meal tiles */
+.mslot .th{max-height:150px}
+.mslot{transition:border-color .15s}.mslot:hover{border-color:color-mix(in srgb,var(--band) 40%,var(--line))}
+.ring b{font-variant-numeric:tabular-nums}
+/* planner: daily targets fold into one summary line */
+.targets{margin:0 0 14px}
+.targets summary{display:flex;align-items:center;gap:10px;min-height:46px;padding:10px 14px;border:1px solid var(--line);border-radius:12px;background:var(--bg2);cursor:pointer;list-style:none;font-weight:500}
+.targets summary::-webkit-details-marker{display:none}
+.targets summary::before{content:"";width:18px;height:18px;flex:none;background:var(--mute);-webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round'%3E%3Ccircle cx='12' cy='12' r='9'/%3E%3Ccircle cx='12' cy='12' r='5'/%3E%3Ccircle cx='12' cy='12' r='1'/%3E%3C/svg%3E") center/contain no-repeat;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round'%3E%3Ccircle cx='12' cy='12' r='9'/%3E%3Ccircle cx='12' cy='12' r='5'/%3E%3Ccircle cx='12' cy='12' r='1'/%3E%3C/svg%3E") center/contain no-repeat}
+.targets .ed{margin-left:auto;color:var(--tomInk);font-weight:600;font-size:14px}
+.targets[open] .ed{font-size:0}.targets[open] .ed::after{content:"Done";font-size:14px}
+.targets[open] summary{border-bottom-left-radius:0;border-bottom-right-radius:0}
+.targets .pctl{padding:14px 14px 4px;border:1px solid var(--line);border-top:0;margin:0}
+.targets .pnote{margin:0;padding:4px 14px 14px;border:1px solid var(--line);border-top:0;border-radius:0 0 12px 12px}
+/* layout switch */
+.rtools{justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+.seg{display:inline-flex;padding:3px;gap:2px;border-radius:11px;background:var(--bg2);border:1px solid var(--line)}
+.seg button{display:inline-flex;align-items:center;gap:6px;min-height:36px;padding:4px 12px;border:0;border-radius:8px;background:none;color:var(--mute);font-size:14px;font-weight:500}
+.seg button[aria-pressed=true]{background:var(--card);color:var(--ink);box-shadow:0 1px 2px rgba(0,0,0,.12)}
+.vhead .lvslot{align-self:flex-end}
+/* list layout */
+.grid.lv{grid-template-columns:repeat(auto-fill,minmax(min(100%,430px),1fr));gap:10px}
+.grid.lv .card{flex-direction:row;align-items:stretch;box-shadow:none}
+.grid.lv .th{width:104px;height:auto;min-height:100px;flex:none}
+.grid.lv .cb{padding:10px 14px;gap:5px;justify-content:center}
+.grid.lv .card h3{font-size:15.5px;line-height:1.22}
+.grid.lv .meta{font-size:13px}
+.grid.lv .macros{margin-top:2px}
+.grid.lv .macros span:nth-child(n+3){display:none}
+.grid.lv .fit{display:none}
+.grid.lv .hrt,.grid.lv .fz{transform:scale(.85);transform-origin:top right}
+@media(prefers-reduced-motion:no-preference){.grid.lv .card:hover{transform:none;border-color:color-mix(in srgb,var(--band) 40%,var(--line))}}
+/* phone */
+@media(max-width:700px){
+ .dtabs{display:grid;gap:4px;position:sticky;top:var(--barH,64px);z-index:4;margin:0 calc(-1 * max(3vw,16px)) 12px;padding:8px max(3vw,16px);background:color-mix(in srgb,var(--bg) 90%,transparent);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px)}
+ .wkstrip{gap:4px}
+ .wkstrip button{padding:8px 5px 7px;align-items:center;text-align:center;gap:5px;border-radius:10px}
+ .wkstrip .dh{flex-direction:column;align-items:center;gap:1px}
+ .wkstrip b{font-size:13px}.wkstrip small{font-size:11.5px}
+ .wkstrip .m{width:100%;height:4px}
+ .wkstrip em{display:none}
+ .week{grid-template-columns:minmax(0,1fr)!important}
+ .week .day:not(.sel){display:none}
+ .week .day{touch-action:pan-y}
+ .lg{gap:10px}
+}
+@media(max-width:640px){
+ .bar{flex-wrap:wrap;row-gap:10px}
+ .bar h1{display:block;font-size:21px;margin-right:auto}
+ .bar .srch{display:flex;flex:none;width:44px;height:44px;min-height:44px;padding:0;justify-content:center;margin-left:0;border-radius:12px}
+ .bar .srch span,.bar .srch kbd{display:none}
+ .bar .srch svg{width:20px;height:20px}
+ .bar .who{order:5;width:100%;margin:0;overflow-x:auto;scrollbar-width:none}
+ .bar .who::-webkit-scrollbar{display:none}
+ .bar .who button{flex:1 0 auto;min-height:38px}
+ .vhead h2{font-size:30px}
+ .vhead .row{display:grid;grid-template-columns:1fr 1fr;width:100%;gap:8px}
+ .vhead .row>.btn.pri,.vhead .row>.agesel{grid-column:1/-1;order:-1}
+ .vhead .row>.btn{width:100%}
+ .meals{grid-template-columns:minmax(0,1fr)!important;gap:8px}
+ .mslot{flex-direction:row;align-items:center;min-height:68px}
+ .mslot .th{flex:none;width:68px;height:68px;min-height:0;max-height:none;align-self:stretch}
+ .mslot div.t{padding:8px 12px}
+ .mslot.add{flex-direction:row;justify-content:flex-start;min-height:52px;padding:0 14px;gap:10px}
+ .panel{padding:14px}
+ .grid.lv .th{width:84px;min-height:84px}
+ .grid.lv .cb{padding:9px 12px}
+ :root.kid .stages{flex-wrap:nowrap;overflow-x:auto}
+ .rtools .seg span{display:none}
+ .rtools .btn{flex:1}
+}
+.msync{display:none;position:relative;width:44px;height:44px;border-radius:12px;border:1px solid var(--line);background:var(--bg2);color:var(--mute);align-items:center;justify-content:center;flex:none;padding:0}
+.msync i{position:absolute;top:9px;right:9px;width:9px;height:9px;border-radius:50%;background:#9fb2a6;border:2px solid var(--bg2)}
+.msync.on i{background:#3fbf6a}.msync.bad i{background:#ff7a5c}
+@media(max-width:900px){.msync{display:inline-flex}}
+/* dark mode: soften the children's pastel illustrations */
+@media(prefers-color-scheme:dark){:root.kid .th{background:#2a1f2e}:root.kid .th svg{filter:brightness(.86) saturate(.92)}}
+@media(max-width:640px){.rtools .wide{display:none}#v-planner .vhead>div:first-child{display:none}#v-favorites .vhead h2{display:none}}
 </style>
 </head>
 <body>
@@ -377,9 +484,11 @@ footer p{max-width:90ch;margin:0 0 6px}
 
   <section class="view" id="v-today">
    <div class="vhead"><div><h2 id="greet">Good day</h2><p id="tdate"></p></div><div class="row"><button type="button" class="btn" id="tAuto">Auto-fill this week</button><button type="button" class="btn" id="tShuf">Shuffle week</button><button type="button" class="btn ga phone" id="tGet">Get the app</button><a class="btn pri" href="#planner">Open planner</a></div></div>
+   <div class="wkh"><h3>This week</h3><span class="lg"><span><i class="k"></i>Calories</span><span><i class="p"></i>Protein</span></span></div>
+   <div class="wkstrip" id="twk" role="tablist" aria-label="Days this week"></div>
    <div class="hero">
-    <div class="panel"><h3>Today’s meals</h3><div class="meals" id="tmeals"></div></div>
-    <div class="panel"><h3>Today’s totals</h3><div class="rings" id="trings"></div><h3 style="margin-top:20px">This week</h3><div class="wk" id="twk"></div></div>
+    <div class="panel"><h3 id="tmh">Today’s meals</h3><div class="meals" id="tmeals"></div></div>
+    <div class="panel"><h3 id="ttot">Today’s totals</h3><div class="rings" id="trings"></div></div>
    </div>
    <div class="vhead" style="margin:28px 0 14px"><div><h2 style="font-size:28px">Picks for today</h2><p>High-protein, lower-fat mains, refreshed each day.</p></div><a class="btn" href="#recipes">Browse all recipes</a></div>
    <div class="grid" id="tpicks"></div>
@@ -416,12 +525,15 @@ footer p{max-width:90ch;margin:0 0 6px}
   <section class="view" id="v-planner" hidden>
    <div class="vhead"><div><h2>Meal planner</h2><p>Drag meals between slots, press + to search and add, or the crossed arrows on any meal to swap it for another. Calories and protein are per person.</p></div>
     <div class="row"><button type="button" class="btn pri" id="auto">Auto-fill empty meals</button><button type="button" class="btn" id="shuf">Shuffle week</button><button type="button" class="btn" id="clear">Clear week</button></div></div>
+   <details class="targets" id="targets"><summary><span id="tsum">Daily targets</span><span class="ed">Edit</span></summary>
    <div class="pctl">
     <label class="fld">People<input id="pp" type="number" inputmode="numeric" min="1" max="12" value="1"></label>
     <label class="fld">Daily calories<input id="pk" type="number" inputmode="numeric" min="0" step="50" value="1400"></label>
     <label class="fld">Daily protein (g)<input id="ppr" type="number" inputmode="numeric" min="0" step="5" value="100"></label>
    </div>
    <p class="pnote" id="pnote"></p>
+   </details>
+   <div class="wkstrip dtabs" id="dtabs" role="tablist" aria-label="Day"></div>
    <div class="week" id="week"></div>
    <div class="avg" id="avg"></div>
   </section>
@@ -429,7 +541,7 @@ footer p{max-width:90ch;margin:0 0 6px}
   <section class="view" id="v-grocery" hidden><div id="groc"></div></section>
 
   <section class="view" id="v-favorites" hidden>
-   <div class="vhead"><div><h2>Favorites</h2><p>Recipes you’ve saved. Tap the heart on any recipe to add it here.</p></div></div>
+   <div class="vhead"><div><h2>Favorites</h2><p>Recipes you’ve saved. Tap the heart on any recipe to add it here.</p></div><div class="lvslot"></div></div>
    <div class="grid" id="favgrid"></div>
   </section>
 
@@ -1370,7 +1482,7 @@ function ghSoon(){if(!GHON)return;if(!ghTok()){gh.pending=true;ghShow();return}c
 function ghLine(){if(!ghTok())return gh.pending?'Changes saved on this device only · Connect GitHub':gh.state==='ok'?'Showing what’s saved on GitHub · Connect to save':'Saved on this device · Connect GitHub';
  return gh.state==='busy'||ghT?'Saving to GitHub…':gh.state==='err'?(gh.err==='bad-token'||gh.err==='no-write'?'GitHub can’t save: check the token':'GitHub sync paused · Retry'):gh.state==='ok'?'Saved to GitHub':'Connecting to GitHub…'}
 function ghNote(){return ghTok()?`${WHO}’s plan, grocery list and favorites save to GitHub, so every device sees them. `:`${WHO}’s plan, grocery list and favorites are saved on this device. Connect GitHub (bottom of the sidebar) to share them across devices. `}
-function ghShow(){const s=$('sync');if(!s)return;s.className='sync'+(ghTok()&&gh.state==='ok'?' on':gh.state==='err'?' bad':'');s.querySelector('span').textContent=ghLine()}
+function ghShow(){const st=ghTok()&&gh.state==='ok'?' on':gh.state==='err'?' bad':'',s=$('sync'),m=$('msync');if(m){m.className='msync'+st;m.title=ghLine();m.setAttribute('aria-label',ghLine())}if(!s)return;s.className='sync'+st;s.querySelector('span').textContent=ghLine()}
 function showGh(){let d=$('ghdlg');if(!d){d=document.createElement('div');d.className='dlg';d.id='ghdlg';d.setAttribute('role','dialog');d.setAttribute('aria-modal','true');d.setAttribute('aria-labelledby','ght');document.body.append(d)}
  const on=!!ghTok(),errMsg={'bad-token':'GitHub didn’t accept the token. It may have expired: make a new one.','no-write':'The token can’t write to the repo. Give it Contents: Read and write on alexf18-sys/glp1-meal.','rate':'GitHub is limiting requests from this network. Connecting a token fixes this.'}[gh.err]||(gh.err?'Couldn’t reach GitHub. Check the connection and try again.':'');
  d.innerHTML=`<div class="ardlg"><div class="arh"><h2 id="ght">Save to GitHub</h2><button type="button" class="ib" data-gx aria-label="Close"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg></button></div>
@@ -1393,6 +1505,45 @@ if(GHON){const s=$('sync');s.setAttribute('role','button');s.tabIndex=0;s.title=
  setTimeout(()=>ghSync().catch(()=>{}),300);
  document.addEventListener('visibilitychange',()=>{if(document.hidden){if(ghT){clearTimeout(ghT);ghT=null;ghSync().catch(()=>{})}}else if(Date.now()-gh.at>20000)ghSync().catch(()=>{})});
  setInterval(()=>{if(ghTok()&&!document.hidden&&!ghT)ghSync().catch(()=>{})},60000)}
+/* ---------- redesign: week strip, phone day view, collapsible targets, list view, phone top bar ---------- */
+var TD,PD; /* the day shown on Today and the day shown in the phone planner (var: drawToday/drawPlan can run before this line) */
+function dayTabs(sel,key){const ti=todayIdx(),now=Date.now();
+ return plan.days.map((dd,i)=>{const s=sumN(dayIds(dd)),kp=plan.tk?s.kcal/plan.tk:0,pp=plan.tp?s.p/plan.tp:0,dt=new Date(now+(i-ti)*864e5).getDate();
+  return `<button type="button" role="tab" aria-selected="${i===sel}" data-${key}="${i}" class="${i===ti?'is-today':''}" aria-label="${DAYS[i]}${i===ti?' (today)':''}: ${s.kcal?`${Math.round(s.kcal)} calories, ${Math.round(s.p)} g protein`:'nothing planned'}">
+   <span class="dh"><b>${DAYS[i].slice(0,3)}</b><small>${i===ti?'Today':dt}</small></span>
+   <span class="m${kp>1.05?' over':''}"><i style="--w:${Math.min(100,kp*100)}%"></i></span><span class="m p"><i style="--w:${Math.min(100,pp*100)}%"></i></span>
+   <em>${s.kcal?`${Math.round(s.kcal)} cal`:'Empty'}</em></button>`}).join('')}
+const targetsLine=()=>`${plan.people} ${plan.people>1?'people':'person'} · ${plan.tk?plan.tk.toLocaleString()+' cal':'no calorie target'} · ${plan.tp?plan.tp+' g protein':'no protein target'} a day`;
+$('twk').addEventListener('click',e=>{const b=e.target.closest('[data-td]');if(!b)return;TD=+b.dataset.td;drawToday();$('twk').querySelector('[aria-selected=true]')?.focus()});
+const phone=()=>matchMedia('(max-width:700px)').matches;
+function setPD(i){PD=(i+7)%7;drawPlan();const b=$('dtabs').querySelector('[aria-selected=true]');b?.focus({preventScroll:true});b?.scrollIntoView({block:'nearest',inline:'nearest'})}
+$('dtabs').addEventListener('click',e=>{const b=e.target.closest('[data-pd]');if(b)setPD(+b.dataset.pd)});
+for(const id of ['twk','dtabs'])$(id).addEventListener('keydown',e=>{const d=e.key==='ArrowRight'?1:e.key==='ArrowLeft'?-1:0;if(!d)return;e.preventDefault();
+ if(id==='dtabs')setPD(PD+d);else{TD=((TD??todayIdx())+d+7)%7;drawToday();$('twk').querySelector('[aria-selected=true]').focus()}});
+/* swipe left/right on the phone planner to change day */
+{let x0=null,y0=0;const w=$('week');
+ w.addEventListener('touchstart',e=>{if(!phone()||e.touches.length!==1)return x0=null;x0=e.touches[0].clientX;y0=e.touches[0].clientY},{passive:true});
+ w.addEventListener('touchend',e=>{if(x0==null)return;const t=e.changedTouches[0],dx=t.clientX-x0,dy=t.clientY-y0;x0=null;if(Math.abs(dx)>60&&Math.abs(dy)<40)setPD(PD+(dx<0?1:-1))},{passive:true})}
+/* the targets summary stays in step with the inputs */
+for(const id of ['pp','pk','ppr'])$(id).addEventListener('input',()=>{$('tsum').textContent=targetsLine()});
+/* cards or list for Recipes and Favorites; phones default to the list */
+const LVK='glp1-layout';let LV=(()=>{const v=lsGet(LVK);return v==='list'||v==='cards'?v:matchMedia('(max-width:640px)').matches?'list':'cards'})();
+const LVI={cards:'<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>',
+ list:'<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="3" y="4" width="5" height="5" rx="1"/><rect x="3" y="15" width="5" height="5" rx="1"/><path d="M12 6.5h9M12 17.5h9"/></svg>'};
+const segHtml=()=>`<div class="seg" role="group" aria-label="Layout">${['cards','list'].map(v=>`<button type="button" data-lv="${v}" aria-pressed="${LV===v}">${LVI[v]}<span>${v==='cards'?'Cards':'List'}</span></button>`).join('')}</div>`;
+document.querySelector('#v-recipes .rtools').insertAdjacentHTML('afterbegin',segHtml());document.querySelector('#v-favorites .lvslot').innerHTML=segHtml();
+function applyLV(){for(const g of ['grid','favgrid','tpicks'])$(g).classList.toggle('lv',LV==='list');for(const b of document.querySelectorAll('[data-lv]'))b.setAttribute('aria-pressed',b.dataset.lv===LV)}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-lv]');if(!b)return;LV=b.dataset.lv;try{localStorage.setItem(LVK,LV)}catch(x){}applyLV()});applyLV();
+/* phone top bar: search and (in the household apps) GitHub sync stay one tap away */
+if(GHON){const b=document.createElement('button');b.type='button';b.id='msync';b.className='msync';b.setAttribute('aria-label','Save to GitHub');
+ b.innerHTML='<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17.5 19a4.5 4.5 0 1 0-1.3-8.8A6 6 0 0 0 4.5 12.5 3.5 3.5 0 0 0 6 19z"/></svg><i></i>';
+ $('openPal').after(b);b.addEventListener('click',showGh);ghShow()}
+/* the phone day tabs stick just under the top bar, whatever its height */
+{const bar=document.querySelector('.bar');if(bar&&window.ResizeObserver)new ResizeObserver(()=>document.documentElement.style.setProperty('--barH',bar.offsetHeight+'px')).observe(bar)}
+/* shorter label for the add-recipe button on phones */
+{const b=$('addRec');if(b&&/from a link or text/.test(b.textContent))b.innerHTML='＋ Add a recipe<span class="wide"> from a link or text</span>'}
+/* Escape closes the GitHub and Children dialogs too */
+document.addEventListener('keydown',e=>{if(e.key!=='Escape')return;for(const id of ['ghdlg','kidsdlg']){const d=$(id);if(d&&!d.hidden){d.hidden=true;e.stopPropagation()}}},true);
 
 
 /* toast */
@@ -1506,22 +1657,23 @@ function setView(v){if(!VIEWS.some(x=>x[0]===v))v='today';if(v!==view)window.scr
  $('vt').textContent=VIEWS.find(x=>x[0]===v)[1];refresh()}
 function refresh(){badges();if(view==='today')drawToday();else if(view==='planner')drawPlan();else if(view==='grocery')drawGroc();else if(view==='favorites')drawFavs();else if(view==='recipes'&&$('fv').checked)run()}
 function ring(v,t,c){const p=t?Math.min(1,v/t):0,R0=30,C=2*Math.PI*R0;return `<svg width="76" height="76" viewBox="0 0 76 76" aria-hidden="true"><circle cx="38" cy="38" r="${R0}" fill="none" stroke="var(--line)" stroke-width="9"/><circle cx="38" cy="38" r="${R0}" fill="none" stroke="${c}" stroke-width="9" stroke-linecap="round" stroke-dasharray="${(C*p).toFixed(1)} ${C.toFixed(1)}" transform="rotate(-90 38 38)"/></svg>`}
-function drawToday(){const h=new Date().getHours(),ti=todayIdx(),d=plan.days[ti],s=sumN(dayIds(d));
+function drawToday(){const h=new Date().getHours(),ti=todayIdx(),sd=TD??ti,d=plan.days[sd],s=sumN(dayIds(d));
+ $('tmh').textContent=sd===ti?'Today’s meals':DAYS[sd]+'’s meals';$('ttot').textContent=sd===ti?'Today’s totals':DAYS[sd]+'’s totals';
  $('greet').textContent=(h<12?'Good morning':h<18?'Good afternoon':'Good evening')+(KID?', '+KNAME:FAMILY?', '+HH.name:'');
  $('tdate').textContent=new Date().toLocaleDateString(undefined,{weekday:'long',month:'long',day:'numeric'});
- $('tmeals').innerHTML=Object.entries(MEALS).map(([m,mn])=>{const ids=d[m];if(!ids.length)return `<button type="button" class="mslot add" data-pick="${ti}|${m}">${IC.plus.replace('<svg','<svg width="22" height="22"')}<span>Add ${mn.toLowerCase()}</span></button>`;
+ $('tmeals').innerHTML=Object.entries(MEALS).map(([m,mn])=>{const ids=d[m];if(!ids.length)return `<button type="button" class="mslot add" data-pick="${sd}|${m}">${IC.plus.replace('<svg','<svg width="22" height="22"')}<span>Add ${mn.toLowerCase()}</span></button>`;
   const r=R[ids[0]];return `<button type="button" class="mslot" data-open="${r.id}"><div class="th">${plate(r)}</div><div class="t"><h4>${mn}${ids.length>1?` · +${ids.length-1} more`:''}</h4><p>${esc(r.name)}</p></div></button>`}).join('');
- $('trings').innerHTML=[[s.kcal,plan.tk,'var(--band)','cal',plan.tk?`of ${plan.tk} calories`:'calories'],[s.p,plan.tp,'var(--tom)','g',plan.tp?`of ${plan.tp} g protein`:'g protein']].map(([v,t,c,u,l])=>`<div class="ring">${ring(v,t,c)}<div><b>${Math.round(v)}${u==='g'?' g':''}</b><span>${l}</span></div></div>`).join('')+(KID?`<div class="ring">${ring(s.fe,kref(AGE).fe,'#ffb4c6')}<div><b>${Math.round(s.fe*10)/10} mg</b><span>iron of ${kref(AGE).fe} mg</span></div></div>`:`<div class="ring"><div><b>${Math.round(s.fib)} g</b><span>fiber · ${Math.round(s.f)} g fat</span></div></div>`);
- const tot=plan.days.map(dd=>sumN(dayIds(dd)).kcal),mx=Math.max(plan.tk||0,...tot,1);
- $('twk').innerHTML=plan.days.map((dd,i)=>`<a href="#planner" class="${i===ti?'on ':''}${tot[i]?'has':''}" title="${DAYS[i]}: ${Math.round(tot[i])} cal"><i style="height:${Math.max(4,tot[i]/mx*80)}px"></i>${DAYS[i].slice(0,3)}</a>`).join('');
+ $('trings').innerHTML=[[s.kcal,plan.tk,'var(--ok)','cal',plan.tk?`of ${plan.tk} calories`:'calories'],[s.p,plan.tp,'var(--tom)','g',plan.tp?`of ${plan.tp} g protein`:'g protein']].map(([v,t,c,u,l])=>`<div class="ring">${ring(v,t,c)}<div><b>${Math.round(v)}${u==='g'?' g':''}</b><span>${l}</span></div></div>`).join('')+(KID?`<div class="ring">${ring(s.fe,kref(AGE).fe,'#ffb4c6')}<div><b>${Math.round(s.fe*10)/10} mg</b><span>iron of ${kref(AGE).fe} mg</span></div></div>`:`<div class="ring"><div><b>${Math.round(s.fib)} g</b><span>fiber · ${Math.round(s.f)} g fat</span></div></div>`);
+ $('twk').innerHTML=dayTabs(sd,'td');
  const day=Math.floor(Date.now()/864e5),pool=KID?U().filter(r=>r.kid===AGE&&(r.type!=='Feeding'||['nb','yi'].includes(AGE))).sort((a,b)=>b.sc-a.sc).slice(0,120):mains.filter(r=>r.sc>=90&&r.n.f<=14&&dietOk(r,$('fd').value));const rr=rng(day+1),seen=new Set(),picks=[];
  while(picks.length<6&&pool.length&&seen.size<pool.length){const r=pool[Math.floor(rr()*pool.length)];if(seen.has(r.id))continue;seen.add(r.id);if(!KID&&picks.some(x=>x.pk===r.pk||x.g===r.g))continue;picks.push(r)}
  $('tpicks').innerHTML=picks.map(r=>card(r)).join('')}
-function drawPlan(){const tk=plan.tk||0,tp=plan.tp||0,ti=todayIdx();
+function drawPlan(){const tk=plan.tk||0,tp=plan.tp||0,ti=todayIdx();if(PD==null)PD=ti;
+ $('dtabs').innerHTML=dayTabs(PD,'pd');$('tsum').textContent=targetsLine();
  $('pnote').textContent=(FAMILY?((()=>{try{return ghNote()}catch(e){return ''}})()||`${WHO}’s plan, grocery list and favorites are saved on this device. `):'')+(FAMILY?'':sync==='synced'?'Your plan, grocery list and favorites sync to your Claude account. ':sync==='local'&&canSave?(window.STANDALONE?'Saved on this device. ':'Saved in this browser on this device; sign in to Claude to sync across devices. '):'')+(KID?'Targets are typical needs for their age; their pediatrician’s advice comes first.':'Targets are examples: use your care team’s numbers.');
  $('week').innerHTML=plan.days.map((d,di)=>{const s=sumN(dayIds(d));
-  return `<div class="day${di===ti?' today':''}"><h3>${DAYS[di].slice(0,3)}<small>${di===ti?'Today':''}</small></h3>
-  <div class="bar2">${Math.round(s.kcal)}${tk?` / ${tk}`:''} cal<i style="--w:${tk?Math.min(100,s.kcal/tk*100):0}%;--c:${s.kcal>tk*1.05&&tk?'var(--tom)':'var(--band)'}"></i></div>
+  return `<div class="day${di===ti?' today':''}${di===PD?' sel':''}" data-di="${di}" id="day${di}"><h3>${DAYS[di].slice(0,3)}<small>${di===ti?'Today':''}</small></h3>
+  <div class="bar2">${Math.round(s.kcal)}${tk?` / ${tk}`:''} cal<i style="--w:${tk?Math.min(100,s.kcal/tk*100):0}%;--c:${s.kcal>tk*1.05&&tk?'var(--tom)':'var(--ok)'}"></i></div>
   <div class="bar2">${Math.round(s.p)}${tp?` / ${tp}`:''} g protein<i style="--w:${tp?Math.min(100,s.p/tp*100):0}%;--c:var(--tom)"></i></div>
   ${Object.entries(MEALS).map(([m,mn])=>`<div class="slot" data-slot="${di}|${m}"><h4>${mn}</h4>${d[m].length?`<ul>${d[m].map((id,i)=>`<li draggable="true" data-drag="${di}|${m}|${i}"><span class="mini">${plate(R[id])}</span><button type="button" class="nm" data-open="${id}" title="${esc(R[id].name)}">${esc(R[id].name)}</button><button type="button" class="rm" data-rr="${di}|${m}|${i}" aria-label="Swap ${esc(R[id].name)} for another recipe" title="Swap for another recipe">${SHUF}</button><button type="button" class="rm" data-rm="${di}|${m}|${i}" aria-label="Remove ${esc(R[id].name)}">${IC.x.replace('<svg','<svg width="14" height="14"')}</button></li>`).join('')}</ul>`:''}
    <button type="button" class="find" data-pick="${di}|${m}" aria-label="Add ${mn.toLowerCase()} on ${DAYS[di]}">+ Add</button></div>`).join('')}</div>`}).join('');
