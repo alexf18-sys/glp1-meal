@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<script>window.STANDALONE=1;window.FAMILY=1;window.HH={"id": "sean-alexa", "name": "Sean & Alexa", "title": "Family meal library", "ls": "glp1f-", "kids": [{"id": "am", "name": "Amelia", "own": true}]};window.SHARED_URL="../recipes.json"</script>
+<script>window.STANDALONE=1;window.FAMILY=1;window.HH={"id": "sean-alexa", "name": "Sean & Alexa", "title": "Family meal library", "ls": "glp1f-", "kids": [{"id": "am", "name": "Amelia", "own": true}]};window.PHOTO_BASE='../photos/';window.SHARED_URL="../recipes.json"</script>
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#173f2b">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -1427,8 +1427,16 @@ function photoSvg(r){
  defs.push(`<radialGradient id="${q}l" cx=".22" cy=".12" r=".9"><stop offset="0" stop-color="#fff" stop-opacity=".2"/><stop offset=".5" stop-color="#fff" stop-opacity="0"/></radialGradient><radialGradient id="${q}v" cx=".5" cy=".5" r=".72"><stop offset=".6" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".32"/></radialGradient>`);
  o.push(`<rect width="${W}" height="${H}" fill="url(#${q}l)"/><rect width="${W}" height="${H}" fill="url(#${q}v)"/>`);
  return `<svg class="pl ph2" viewBox="14 9 212 141" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><defs>${defs.join('')}</defs>${o.join('')}</svg>`}
+/* ---------- AI recipe photos: one per dish type, in photos/<key>.jpg; drawings fill in the rest ---------- */
+const PHOTOS=new Set(["bowl-chicken", "plate-chicken", "sheet-chicken", "skew-chicken"]),PHOTO_MAIN=new Set(['plate','sheet','bowl','stir','wrap','taco','skew','stuff','soup','salad','zood','air','slow']);
+function photoKey(r){const nm=r.name.toLowerCase(),k0=(r.ing[0]||[])[0];
+ if(PHOTO_MAIN.has(r.fm))return r.fm+'-'+r.pk;
+ if(r.fm==='veg'||r.fm==='starch')return r.fm+'-'+((r.v&&r.v[0])||r.st||k0);
+ if(r.fm==='breakfast'){const w=['omelet','muffin','pancake','waffle','frittata','shakshuka','hash','scramble','toast','burrito','bites','cups'].find(w=>nm.includes(w));return 'breakfast-'+(w||r.pk||k0)}
+ return r.fm+'-'+k0}
+function photoSrc(r){if(r.kid||!r.fm)return '';const k=photoKey(r);return PHOTOS.has(k)?(window.PHOTO_BASE||'photos/')+k+'.jpg':''}
 
-function plate(r){return r.img?`<span class="ph"><img src="${esc(r.img)}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer">${plateSvg(r)}</span>`:plateSvg(r)}
+function plate(r){const ps=r.img||photoSrc(r);return ps?`<span class="ph"><img src="${esc(ps)}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer">${plateSvg(r)}</span>`:plateSvg(r)}
 function plateSvg(r){if(svgCache.has(r.id))return svgCache.get(r.id);if(r.kid){const k=kidPlate(r);svgCache.set(r.id,k);return k}try{const p=photoSvg(r);svgCache.set(r.id,p);return p}catch(e){console.warn('photo',r.id,e)}const rnd=rng(r.id*2654435761+7),o=[];
  const ks=r.ing.map(x=>x[0]).filter(k=>I[k]&&k!=='oil'&&k!=='broth');const W=200,H=128,cx=100,cy=64;
  const bowl=['soup','cupsoup','slow','parfait','oats','smoothie'].includes(r.fm)||(r.fm==='dessert'&&/Pudding|Mousse/.test(r.name));
