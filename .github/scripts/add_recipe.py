@@ -56,6 +56,9 @@ try:
     src = text(raw.get("src"), 500)
     if re.match(r"https?://[^\s\"'<>]+$", src):
         rec["src"] = src
+    img = text(raw.get("img"), 500)
+    if re.match(r"https://[^\s\"'<>]+$", img):
+        rec["img"] = img
     if raw.get("kid") in STAGES:
         rec["kid"] = raw["kid"]
 except (AssertionError, TypeError, ValueError, AttributeError) as e:

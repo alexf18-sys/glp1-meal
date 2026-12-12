@@ -462,6 +462,13 @@ footer p{max-width:90ch;margin:0 0 6px}
 /* dark mode: soften the children's pastel illustrations */
 @media(prefers-color-scheme:dark){:root.kid .th{background:#2a1f2e}:root.kid .th svg{filter:brightness(.86) saturate(.92)}}
 @media(max-width:640px){.rtools .wide{display:none}#v-planner .vhead>div:first-child{display:none}#v-favorites .vhead h2{display:none}}
+/* recipe photos */
+.ph{position:relative;display:block;width:100%;height:100%;overflow:hidden;border-radius:inherit}
+.ph>svg{width:100%;height:100%}
+.ph img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:1;background:var(--leaf)}
+.arphr{display:flex;gap:10px;align-items:center}.arphr input{flex:1}
+.arpv{width:56px;height:56px;flex:none;border-radius:10px;overflow:hidden;background:var(--bg2);border:1px solid var(--line)}.arpv:empty{display:none}
+.arpv img{width:100%;height:100%;object-fit:cover}
 </style>
 </head>
 <body>
@@ -1242,7 +1249,8 @@ const VC={broccoli:'#3f8f3a',cauli:'#efe9d8',caulirice:'#f1ecdf',zucchini:'#5f9b
 const BROTH={sa:'#e9b44c',sea:'#efd29a',ita:'#d9573a',lat:'#c9643c',me:'#e0a458',med:'#e8c58f',car:'#e3a24a'};
 function rng(seed){let s=seed>>>0||1;return()=>((s=Math.imul(s^s>>>15,2246822507)^Math.imul(s^s>>>13,3266489909),(s^=s>>>16)>>>0)/4294967296)}
 const svgCache=new Map();
-function plate(r){if(svgCache.has(r.id))return svgCache.get(r.id);if(r.kid){const k=kidPlate(r);svgCache.set(r.id,k);return k}const rnd=rng(r.id*2654435761+7),o=[];
+function plate(r){return r.img?`<span class="ph"><img src="${esc(r.img)}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer">${plateSvg(r)}</span>`:plateSvg(r)}
+function plateSvg(r){if(svgCache.has(r.id))return svgCache.get(r.id);if(r.kid){const k=kidPlate(r);svgCache.set(r.id,k);return k}const rnd=rng(r.id*2654435761+7),o=[];
  const ks=r.ing.map(x=>x[0]).filter(k=>I[k]&&k!=='oil'&&k!=='broth');const W=200,H=128,cx=100,cy=64;
  const bowl=['soup','cupsoup','slow','parfait','oats','smoothie'].includes(r.fm)||(r.fm==='dessert'&&/Pudding|Mousse/.test(r.name));
  o.push(`<ellipse cx="${cx+4}" cy="${cy+7}" rx="56" ry="54" fill="#0b2a1a" opacity=".13"/>`);
@@ -1317,7 +1325,7 @@ const UID=new Map();
 function mkCustom(c){const r={type:TYPES_ALL.includes(c.type)?c.type:'Main',g:'am',fm:'custom',fmtN:({Main:'Main dish',Side:'Side dish',Feeding:'Milk feed'})[c.type]||(TYPES_ALL.includes(c.type)?c.type:'Main dish'),name:String(c.name||'Untitled recipe').slice(0,140),
  ing:(Array.isArray(c.ing)?c.ing:[]).filter(x=>Array.isArray(x)&&I[x[0]]&&+x[1]>0).map(x=>[x[0],+x[1]]),fx:[],v:[],diet:{},custom:c,uid:String(c.uid),
  st:(Array.isArray(c.st)?c.st:[]).map(String).filter(Boolean).slice(0,40),fzK:c.fz?[1,'Marked as freezer-friendly when it was added.']:[0,'Not marked as freezer-friendly.']};
- if(c.kid&&STN[c.kid])r.kid=c.kid;if(!r.st.length)r.st=['Follow the method from the original recipe.'];return r}
+ if(typeof c.img==='string'&&/^https:\/\/[^\s"'<>]+$/.test(c.img))r.img=c.img;if(c.kid&&STN[c.kid])r.kid=c.kid;if(!r.st.length)r.st=['Follow the method from the original recipe.'];return r}
 function addCustom(c){if(!c||typeof c!=='object'||!c.uid||UID.has(String(c.uid)))return;add(mkCustom(c));UID.set(String(c.uid),R.length-1);UNI=null}
 function updCustom(c){const id=UID.get(c.uid);if(id==null)return addCustom(c);add(mkCustom(c));const f=R.pop();f.id=id;R[id]=f;svgCache.delete(id);UNI=null}
 const SHARED=(()=>{let a=null;try{if(Array.isArray(window.SHARED_RECIPES))a=window.SHARED_RECIPES;else if(window.SHARED_URL){const x=new XMLHttpRequest();x.open('GET',window.SHARED_URL,false);x.send();
@@ -1345,7 +1353,7 @@ async function push(){if(writing||!dirty||!sdoc)return;writing=true;dirty=false;
 (async()=>{const fail=setTimeout(()=>{if(sync==='connecting'){sync='local';refresh()}},10000);
  try{const [db,user]=await Promise.all([window.claude?.use?.('db'),window.claude?.use?.('user')]);const id=db&&user?await user.id():null;
   if(!id){clearTimeout(fail);sync='local';refresh();return}
-  sdoc=db.doc('data/users/'+id+'/plan');
+  sdoc=db.doc('data/users/'+id+'/'+(FAMILY?KP.replace(/-$/,''):'plan'));
   sdoc.onSnapshot(snap=>{if(snap.metadata?.fromCache)return;clearTimeout(fail);
    if(snap.exists){if(!writing&&!dirty){const x=snap.data();if(x&&Array.isArray(x.days)&&x.days.length===7&&JSON.stringify(x)!==JSON.stringify(planData())){
      const keepFav=!Array.isArray(x.favs);for(const c of x.custom||[])addCustom(c);plan=Object.assign(blank(),JSON.parse(JSON.stringify(x)));if(keepFav)plan.favs=[...favs];clean();favs=new Set(plan.favs);
@@ -1541,9 +1549,12 @@ if(GHON){const b=document.createElement('button');b.type='button';b.id='msync';b
 /* the phone day tabs stick just under the top bar, whatever its height */
 {const bar=document.querySelector('.bar');if(bar&&window.ResizeObserver)new ResizeObserver(()=>document.documentElement.style.setProperty('--barH',bar.offsetHeight+'px')).observe(bar)}
 /* shorter label for the add-recipe button on phones */
-{const b=$('addRec');if(b&&/from a link or text/.test(b.textContent))b.innerHTML='＋ Add a recipe<span class="wide"> from a link or text</span>'}
+{const b=$('addRec');if(b&&/from a link or text/.test(b.textContent))b.innerHTML='<span>＋ Add a recipe<span class="wide"> from a link or text</span></span>'}
 /* Escape closes the GitHub and Children dialogs too */
 document.addEventListener('keydown',e=>{if(e.key!=='Escape')return;for(const id of ['ghdlg','kidsdlg']){const d=$(id);if(d&&!d.hidden){d.hidden=true;e.stopPropagation()}}},true);
+/* a recipe photo that fails to load (moved, blocked) is dropped, so the illustration underneath shows */
+document.addEventListener('error',e=>{const t=e.target;if(t&&t.tagName==='IMG'&&t.parentNode?.classList?.contains('ph'))t.remove()},true);
+{const i=$('addr');if(i)i.addEventListener('input',e=>{if(e.target.id!=='arimg')return;const v=e.target.value.trim(),pv=$('arpv');pv.innerHTML=/^https:\/\/\S+$/.test(v)?`<img src="${esc(v)}" alt="" referrerpolicy="no-referrer">`:''})}
 
 
 /* toast */
@@ -1832,15 +1843,18 @@ function estimate(lines,serv){const sv=Math.max(1,+serv||1),tot={},hit=[],miss=[
 const NRE={kcal:/calories\s*:?\s*(\d+)/i,p:/protein(?:content)?\s*:?\s*(\d+(?:\.\d+)?)\s*g/i,c:/(?:total\s+)?carb(?:ohydrate)?s?(?:content)?\s*:?\s*(\d+(?:\.\d+)?)\s*g/i,f:/(?:total\s+)?fat(?:content)?\s*:?\s*(\d+(?:\.\d+)?)\s*g/i,fib:/(?:dietary\s+)?fib(?:er|re)(?:content)?\s*:?\s*(\d+(?:\.\d+)?)\s*g/i,sug:/sugars?(?:content)?\s*:?\s*(\d+(?:\.\d+)?)\s*g/i,na:/sodium(?:content)?\s*:?\s*(\d+(?:\.\d+)?)\s*mg/i};
 function nutFrom(t){const o={};let n=0;for(const k in NRE){const m=NRE[k].exec(t);if(m){o[k]=+m[1];n++}}return n>=2?o:null}
 const strip=h=>{const d=new DOMParser().parseFromString(h.replace(/<(script|style|noscript|svg)[\s\S]*?<\/\1>/gi,'').replace(/<(br|\/p|\/li|\/h\d|\/div|\/tr|\/section|\/ul|\/ol)\b[^>]*>/gi,'\n'),'text/html');return d.body?d.body.textContent:''};
+/* a recipe photo: https only; JSON-LD gives a string, a list, or {url}/{contentUrl} */
+const imgOf=v=>{for(const x of [].concat(v||[])){const u=typeof x==='string'?x:x&&(x.url||x.contentUrl);if(typeof u==='string'&&/^https:\/\/[^\s"'<>]+$/.test(u.trim()))return u.trim()}return ''};
+const ogImg=h=>{const m=/<meta[^>]+(?:property|name)=["'](?:og:image|twitter:image)["'][^>]*>/i.exec(h);const c=m&&/content=["']([^"']+)["']/i.exec(m[0]);return imgOf(c?c[1].replace(/&amp;/g,'&'):'')};
 function fromLD(h){const out=[];for(const m of h.matchAll(/<script[^>]*application\/ld\+json[^>]*>([\s\S]*?)<\/script>/gi)){try{const walk=x=>{if(!x||typeof x!=='object')return;if(Array.isArray(x))return x.forEach(walk);
  const t=[].concat(x['@type']||[]);if(t.includes('Recipe'))out.push(x);if(x['@graph'])walk(x['@graph'])};walk(JSON.parse(m[1]))}catch(e){}}
  const x=out[0];if(!x)return null;const txt=v=>strip(String(v||'')).replace(/\s+/g,' ').trim();
  const st=[];const ws=v=>{if(!v)return;if(typeof v==='string')return v.split(/\n+/).forEach(s=>s.trim()&&st.push(txt(s)));if(Array.isArray(v))return v.forEach(ws);if(v.itemListElement)return ws(v.itemListElement);if(v.text)st.push(txt(v.text))};ws(x.recipeInstructions);
  const nu=x.nutrition||{},num=v=>v==null?null:parseFloat(String(v).replace(',',''));let n={kcal:num(nu.calories),p:num(nu.proteinContent),c:num(nu.carbohydrateContent),f:num(nu.fatContent),fib:num(nu.fiberContent),sug:num(nu.sugarContent),na:num(nu.sodiumContent)};
  if(Object.values(n).filter(v=>v!=null&&!isNaN(v)).length<2)n=null;else for(const k in n)if(n[k]==null||isNaN(n[k]))delete n[k];
- const y=[].concat(x.recipeYield||[]).map(String).join(' ');return{name:txt(x.name),lines:[].concat(x.recipeIngredient||[]).map(txt).filter(Boolean),st:st.filter(Boolean),serv:parseInt(y)||0,n,url:x.url||''}}
+ const y=[].concat(x.recipeYield||[]).map(String).join(' ');return{name:txt(x.name),lines:[].concat(x.recipeIngredient||[]).map(txt).filter(Boolean),st:st.filter(Boolean),serv:parseInt(y)||0,n,url:x.url||'',img:imgOf(x.image)||ogImg(h)}}
 const looksIng=l=>(QRE.test(l)&&/^[\d½⅓⅔¼¾⅛]/.test(l)&&l.length<120)||(/^[•\-*▢☐◦·▪]/.test(l)&&l.length<90);
-function parseRecipe(t){t=String(t||'');if(/<[a-z][\s\S]*>/i.test(t)){const ld=fromLD(t);if(ld&&ld.lines.length)return ld;t=strip(t)}
+function parseRecipe(t){t=String(t||'');let og='';if(/<[a-z][\s\S]*>/i.test(t)){const ld=fromLD(t);if(ld&&ld.lines.length)return ld;og=ogImg(t);t=strip(t)}
  const L=t.split(/\r?\n/).map(x=>x.replace(/\s+/g,' ').trim()).filter(Boolean);let name='',mode='',serv=0;const ing=[],st=[];
  const HI=/^(ingredients?|for the [\w\s]+|you('|’)ll need|what you('|’)ll need|what you need)\s*:?$/i,HS=/^(instructions?|directions?|method|steps?|preparation|how to make( it)?|to make)\s*:?$/i,HO=/^(nutrition( facts| information| per serving)?|notes?|tips?|equipment|storage|video)\b/i;
  for(const l of L){const sv=/\b(serves|servings?|yield|makes)\b\s*:?\s*(\d+)/i.exec(l);if(sv&&!serv){serv=+sv[2];if(l.length<40)continue}
@@ -1849,12 +1863,12 @@ function parseRecipe(t){t=String(t||'');if(/<[a-z][\s\S]*>/i.test(t)){const ld=f
   if(mode==='i'){if(/:$/.test(l)&&l.length<40)continue;ing.push(l.replace(/^[•\-*▢☐◦·▪]\s*/,''))}
   else if(mode==='s'){const x=l.replace(/^(step\s*)?\d+\s*[.):]?\s+/i,'');if(x.length>3&&!/^step\s*\d+$/i.test(l))st.push(x)}
   else if(!mode){if(looksIng(l))ing.push(l.replace(/^[•\-*▢☐◦·▪]\s*/,''));else if(l.length>45)st.push(l.replace(/^\d+[.)]\s*/,''))}}
- return{name,lines:ing,st,serv,n:nutFrom(t),url:''}}
+ return{name,lines:ing,st,serv,n:nutFrom(t),url:'',img:og}}
 /* ---------- add a recipe from pasted text or a link ---------- */
 let arEdit=null,arSrc=null;
 const AT=KID?['Purée','Finger food','Breakfast','Main','Snack']:['Main','Breakfast','Side','Salad','Soup','Snack','Dessert'];
 const NF=[['kcal','Calories',''],['p','Protein','g'],['c','Carbs','g'],['f','Fat','g'],['fib','Fiber','g'],['sug','Sugar','g'],['na','Sodium','mg']];
-function showAdd(c){arEdit=c||null;$('addr').hidden=false;if(c)return arForm({name:c.name,lines:c.lines||[],st:c.st||[],serv:c.serv||1,n:c.n,url:c.src||'',type:c.type,kid:c.kid,fz:c.fz},true);
+function showAdd(c){arEdit=c||null;$('addr').hidden=false;if(c)return arForm({name:c.name,lines:c.lines||[],st:c.st||[],serv:c.serv||1,n:c.n,url:c.src||'',img:c.img||'',type:c.type,kid:c.kid,fz:c.fz},true);
  $('art').textContent='Add a recipe';
  $('arbody').innerHTML=`<p class="arp">Copy a recipe from a website, a note or an email and paste it below. The app reads the name, ingredients and steps and works out the nutrition. Websites don’t let other pages read them, so paste the recipe text (or the whole page) rather than only the link.</p>
  <label class="fld"><span>Link to the original <small>(optional)</small></span><input id="arurl" type="url" inputmode="url" placeholder="https://…" autocomplete="off"></label>
@@ -1867,7 +1881,7 @@ function showAdd(c){arEdit=c||null;$('addr').hidden=false;if(c)return arForm({na
   if(/^https?:\/\/\S+$/i.test(t)){$('arurl').value=t;$('artxt').value='';t=''}
   if(!t){$('arerr').textContent='Paste the recipe text too. Open the link, select everything on the page, copy it, and paste it in the box above.';$('artxt').focus();return}
   const p=parseRecipe(arSrc||t);arSrc=null;if(!p.lines.length&&!p.st.length){$('arerr').textContent='Couldn’t find ingredients or steps in that text. Check it includes the ingredient list, or press “Type it in myself”.';return}
-  arForm({...p,url:$('arurl').value.trim()||p.url})});
+  arForm({...p,url:$('arurl').value.trim()||p.url,img:p.img||''})});
  $('arblank').addEventListener('click',()=>arForm({name:'',lines:[],st:[],serv:2,n:null,url:$('arurl').value.trim()}));
  setTimeout(()=>$('artxt').focus(),30)}
 function arForm(p,editing){$('art').textContent=editing?'Edit recipe':'Check and save';
@@ -1883,6 +1897,7 @@ function arForm(p,editing){$('art').textContent=editing?'Edit recipe':'Check and
  <p class="arhint" id="arhint">${editing?'Edit the numbers if you have better ones.':from?'Taken from the recipe’s own nutrition information.':hintFor(est)}</p></div>
  <label class="fld wide"><span>Steps <small>(one per line)</small></span><textarea id="arst" rows="6">${esc(p.st.join('\n'))}</textarea></label>
  <label class="fld wide">Link to the original<input id="arurl2" type="url" value="${esc(p.url||'')}" placeholder="https://…"></label>
+ <div class="fld wide arph"><label for="arimg"><span>Photo <small>(link to the recipe’s picture, optional)</small></span></label><div class="arphr"><span class="arpv" id="arpv">${p.img?`<img src="${esc(p.img)}" alt="" referrerpolicy="no-referrer">`:''}</span><input id="arimg" type="url" inputmode="url" value="${esc(p.img||'')}" placeholder="https://…/photo.jpg" autocomplete="off"></div><p class="arhint">${p.img?'Taken from the recipe’s page.':'Recipe pages usually include one; paste the page’s code above to pick it up, or paste an image link here.'}</p></div>
  <label class="chk wide"><input type="checkbox" id="arfz"${p.fz?' checked':''}> Freezes well</label></div>
  <p class="arerr" id="arerr" role="alert"></p>
  <div class="row"><button type="button" class="btn pri" id="arsave">${editing?'Save changes':'Save recipe'}</button>${editing?'':'<button type="button" class="btn" id="arback">Back</button>'}</div>`;
@@ -1892,7 +1907,7 @@ const lines=id=>$(id).value.split(/\r?\n/).map(s=>s.trim()).filter(Boolean);
 function hintFor(e){return e.hit.length?`Estimated from ${e.hit.length} matched ingredient${e.hit.length>1?'s':''}.${e.miss.length?` Not counted: ${e.miss.slice(0,6).map(s=>s.length>40?s.slice(0,38)+'…':s).join('; ')}${e.miss.length>6?' and more':''}.`:''} If the original lists nutrition, type those numbers in instead.`:'No ingredients matched the nutrition table, so type in the numbers from the original if it has them.'}
 function arSave(){const name=$('arname').value.trim();if(!name){$('arerr').textContent='Give the recipe a name.';$('arname').focus();return}
  const L=lines('aring'),serv=Math.max(1,+$('arserv').value||1),e=estimate(L,serv),n={};for(const [k] of NF){const v=$('arn-'+k).value;n[k]=v===''?Math.round(e.n[k]*10)/10:+v}
- const url=$('arurl2').value.trim(),c={uid:arEdit?.uid||(Date.now().toString(36)+Math.random().toString(36).slice(2,7)),name,type:$('artype').value,serv,lines:L.slice(0,80),ing:e.ing,n,st:lines('arst').slice(0,40),src:/^https?:\/\//i.test(url)?url:'',fz:$('arfz').checked?1:0,by:WHO||'',added:arEdit?.added||new Date().toISOString().slice(0,10)};
+ const url=$('arurl2').value.trim(),c={uid:arEdit?.uid||(Date.now().toString(36)+Math.random().toString(36).slice(2,7)),name,type:$('artype').value,serv,lines:L.slice(0,80),ing:e.ing,n,st:lines('arst').slice(0,40),src:/^https?:\/\//i.test(url)?url:'',img:(v=>/^https:\/\/[^\s"'<>]+$/.test(v)?v:'')($('arimg').value.trim()),fz:$('arfz').checked?1:0,by:WHO||'',added:arEdit?.added||new Date().toISOString().slice(0,10)};
  if(KID)c.kid=$('arage').value;
  plan.custom=plan.custom||[];const i=plan.custom.findIndex(x=>x.uid===c.uid);if(i>=0)plan.custom[i]=c;else plan.custom.push(c);
  if(arEdit)updCustom(c);else addCustom(c);savePlan();drawTypes();$('addr').hidden=true;run();refresh();
