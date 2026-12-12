@@ -473,6 +473,7 @@ footer p{max-width:90ch;margin:0 0 6px}
 .grid:not(.lv) .card .th,.favgrid:not(.lv) .card .th{height:196px}
 svg.ph2{display:block}
 @media(max-width:640px){.grid:not(.lv) .card .th{height:220px}}
+.ph img:not([src]){visibility:hidden}
 </style>
 </head>
 <body>
@@ -1436,9 +1437,16 @@ function photoKey(r){if(r.kid){const m=r.ing.map(x=>x[0]).filter(k=>!PHOTO_KSKIP
  if(r.fm==='veg'||r.fm==='starch')return r.fm+'-'+((r.v&&r.v[0])||r.st||k0);
  if(r.fm==='breakfast'){const w=['omelet','muffin','pancake','waffle','frittata','shakshuka','hash','scramble','toast','burrito','bites','cups'].find(w=>nm.includes(w));return 'breakfast-'+(w||r.pk||k0)}
  return r.fm+'-'+k0}
-function photoSrc(r){if(!r.fm)return '';const k=photoKey(r);return PHOTOS.has(k)?(window.PHOTO_BASE||'photos/')+k+'.jpg':''}
+function photoSrc(r){if(!r.fm)return '';const k=photoKey(r);if(window.PHOTO_ATLAS)return k in PHOTO_ATLAS?'atlas:'+k:'';return PHOTOS.has(k)?(window.PHOTO_BASE||'photos/')+k+'.jpg':''}
 
-function plate(r){const ps=r.img||photoSrc(r);return ps?`<span class="ph"><img src="${esc(ps)}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer">${plateSvg(r)}</span>`:plateSvg(r)}
+/* artifact build: photos come packed 16 to a sheet (ph/N.jpg, 4x4 of 600x400) and are cut out on demand */
+if(window.PHOTO_ATLAS){const sheets={},urls={};
+ const sheet=n=>sheets[n]||(sheets[n]=new Promise((ok,no)=>{const im=new Image();im.onload=()=>ok(im);im.onerror=no;im.src='ph/'+n+'.jpg'}));
+ const cut=k=>urls[k]||(urls[k]=sheet(PHOTO_ATLAS[k]>>4).then(im=>new Promise(ok=>{const i=PHOTO_ATLAS[k]&15,c=document.createElement('canvas');c.width=600;c.height=400;c.getContext('2d').drawImage(im,i%4*600,(i>>2)*400,600,400,0,0,600,400);c.toBlob(b=>ok(URL.createObjectURL(b)),'image/jpeg',.86)})));
+ const fill=()=>document.querySelectorAll('img[data-pk]:not([src])').forEach(el=>{el.setAttribute('src','');el.removeAttribute('src');const k=el.dataset.pk;el.dataset.pk='';cut(k).then(u=>{el.src=u}).catch(()=>{})});
+ new MutationObserver(fill).observe(document.documentElement,{childList:true,subtree:true})}
+
+function plate(r){const ps=r.img||photoSrc(r);return ps?`<span class="ph">${ps.startsWith('atlas:')?`<img data-pk="${esc(ps.slice(6))}" alt="">`:`<img src="${esc(ps)}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer">`}${plateSvg(r)}</span>`:plateSvg(r)}
 function plateSvg(r){if(svgCache.has(r.id))return svgCache.get(r.id);if(r.kid){const k=kidPlate(r);svgCache.set(r.id,k);return k}try{const p=photoSvg(r);svgCache.set(r.id,p);return p}catch(e){console.warn('photo',r.id,e)}const rnd=rng(r.id*2654435761+7),o=[];
  const ks=r.ing.map(x=>x[0]).filter(k=>I[k]&&k!=='oil'&&k!=='broth');const W=200,H=128,cx=100,cy=64;
  const bowl=['soup','cupsoup','slow','parfait','oats','smoothie'].includes(r.fm)||(r.fm==='dessert'&&/Pudding|Mousse/.test(r.name));
