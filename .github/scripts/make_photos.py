@@ -33,7 +33,7 @@ def short_prompt(full):
 
 def main():
     limit = int(sys.argv[1]) if len(sys.argv) > 1 else None
-    queue = json.loads(QUEUE.read_text())
+    queue = json.loads(QUEUE.read_text(encoding="utf-8"))
     OUT.mkdir(exist_ok=True)
     todo = [q for q in queue if not (OUT / f"{q['key']}.jpg").exists()][:limit]
     if not todo:
@@ -48,7 +48,7 @@ def main():
                    width=768, height=512, generator=g).images[0]
         img.resize((600, 400), Image.LANCZOS).save(OUT / f"{q['key']}.jpg", quality=82, optimize=True, progressive=True)
         q["done"] = True
-        QUEUE.write_text(json.dumps(queue, indent=1))
+        QUEUE.write_text(json.dumps(queue, indent=1), encoding="utf-8")
         print(f"[{i}/{len(todo)}] {q['key']}")
     update_app()
     print("Done. Commit and push photos/, .github/photo-queue.json, index.html and sean&alexa/index.html.")
