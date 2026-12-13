@@ -549,6 +549,7 @@ svg.ph2{display:block}
     <label class="fld">People<input id="pp" type="number" inputmode="numeric" min="1" max="12" value="1"></label>
     <label class="fld">Daily calories<input id="pk" type="number" inputmode="numeric" min="0" step="50" value="1400"></label>
     <label class="fld">Daily protein (g)<input id="ppr" type="number" inputmode="numeric" min="0" step="5" value="100"></label>
+    <label class="fld" style="width:auto">Saturated fat limit<select id="psf"><option value="13">13 g · lower cholesterol</option><option value="20">20 g · standard label</option></select></label>
    </div>
    <p class="pnote" id="pnote"></p>
    </details>
@@ -1551,10 +1552,11 @@ let recent=[];try{recent=JSON.parse(lsGet(KP+'recent')||'[]').map(dec).filter(id
 const dayIds=d=>Object.keys(MEALS).flatMap(m=>d[m]);
 const sumN=ids=>{const s={kcal:0,p:0,c:0,f:0,fib:0,fe:0,ca:0,sf:0};for(const id of ids)for(const k in s)s[k]+=+R[id].n[k]||0;return s};
 const sfx=v=>{v=+v||0;return v<10?Math.round(v*10)/10:Math.round(v)};
-const sfp=sf=>Math.round((+sf||0)*5);
+const SFL=()=>plan&&plan.sfl===20?20:13;
+const sfp=sf=>Math.round((+sf||0)*100/SFL());
 
 /* sync */
-const planData=()=>{const o=ser();return{people:plan.people,tk:plan.tk,tp:plan.tp,days:o.days,chk:plan.chk,favs:o.favs,favT:o.favT||{},custom:plan.custom||[],staples:plan.staples||0}};
+const planData=()=>{const o=ser();return{people:plan.people,tk:plan.tk,tp:plan.tp,days:o.days,chk:plan.chk,favs:o.favs,favT:o.favT||{},custom:plan.custom||[],staples:plan.staples||0,sfl:plan.sfl||13}};
 let sync='connecting',sdoc=null,wTimer=null,writing=false,dirty=false;
 function savePlan(){{const o=new Set(plan.favs),n=Date.now();if(!plan.favT||typeof plan.favT!=='object')plan.favT={};for(const x of favs)if(!o.has(x))plan.favT[enc(x)]=n;for(const x of o)if(!favs.has(x))plan.favT[enc(x)]=-n}plan.favs=[...favs];try{localStorage.setItem(KP+'plan',JSON.stringify(ser()));if(FAMILY)localStorage.setItem(KP+'ts',Date.now())}catch(e){canSave=false}if(FAMILY)try{ghSoon()}catch(e){}if(sync==='synced'){dirty=true;clearTimeout(wTimer);wTimer=setTimeout(push,700)}}
 async function push(){if(writing||!dirty||!sdoc)return;writing=true;dirty=false;
@@ -1567,7 +1569,7 @@ async function push(){if(writing||!dirty||!sdoc)return;writing=true;dirty=false;
   sdoc.onSnapshot(snap=>{if(snap.metadata?.fromCache)return;clearTimeout(fail);
    if(snap.exists){if(!writing&&!dirty){const x=snap.data();if(x&&Array.isArray(x.days)&&x.days.length===7&&JSON.stringify(x)!==JSON.stringify(planData())){
      const mf=favMerge(planData(),x);for(const c of x.custom||[])addCustom(c);plan=Object.assign(blank(),JSON.parse(JSON.stringify(x)));plan.favs=mf.favs;plan.favT=mf.favT;clean();favs=new Set(plan.favs);if(!favSame(mf,x)){dirty=true;clearTimeout(wTimer);wTimer=setTimeout(push,700)}
-     $('pp').value=plan.people;$('pk').value=plan.tk;$('ppr').value=plan.tp;try{localStorage.setItem(KP+'plan',JSON.stringify(ser()))}catch(e){}}}
+     $('pp').value=plan.people;$('pk').value=plan.tk;$('ppr').value=plan.tp;$('psf').value=String(SFL());try{localStorage.setItem(KP+'plan',JSON.stringify(ser()))}catch(e){}}}
     sync='synced';refresh()}
    else if(sync!=='synced'){sync='synced';if(plan.days.some(d=>dayIds(d).length)||favs.size){dirty=true;push()}refresh()}},
    ()=>{clearTimeout(fail);sync='failed';refresh()})}
@@ -1698,7 +1700,7 @@ function ghSync(noReload){if(gh.busy)return gh.busy;gh.state='busy';ghShow();
   gh.state='ok';gh.err='';gh.at=Date.now();
   if(kidsChanged&&!noReload){location.reload();return}
   if(curChanged){const x=JSON.parse(lsGet(KP+'plan'));for(const c of x.custom||[])addCustom(c);plan=Object.assign(blank(),x);clean();favs=new Set(plan.favs);
-   $('pp').value=plan.people;$('pk').value=plan.tk;$('ppr').value=plan.tp;refresh();toast('Updated from another device')}
+   $('pp').value=plan.people;$('pk').value=plan.tk;$('ppr').value=plan.tp;$('psf').value=String(SFL());refresh();toast('Updated from another device')}
   return}})().catch(e=>{gh.state='err';gh.err=e.message;throw e}).finally(()=>{gh.busy=null;ghShow()});
  return gh.busy}
 function ghSoon(){if(!GHON)return;if(!ghTok()){gh.pending=true;ghShow();return}clearTimeout(ghT);ghT=setTimeout(()=>{ghT=null;ghSync().catch(()=>{})},3000)}
@@ -1736,7 +1738,7 @@ function dayTabs(sel,key){const ti=todayIdx(),now=Date.now();
    <span class="dh"><b>${DAYS[i].slice(0,3)}</b><small>${i===ti?'Today':dt}</small></span>
    <span class="m${kp>1.05?' over':''}"><i style="--w:${Math.min(100,kp*100)}%"></i></span><span class="m p"><i style="--w:${Math.min(100,pp*100)}%"></i></span>
    <em>${s.kcal?`${Math.round(s.kcal)} cal`:'Empty'}</em></button>`}).join('')}
-const targetsLine=()=>`${plan.people} ${plan.people>1?'people':'person'} · ${plan.tk?plan.tk.toLocaleString()+' cal':'no calorie target'} · ${plan.tp?plan.tp+' g protein':'no protein target'} a day`;
+const targetsLine=()=>`${plan.people} ${plan.people>1?'people':'person'} · ${plan.tk?plan.tk.toLocaleString()+' cal':'no calorie target'} · ${plan.tp?plan.tp+' g protein':'no protein target'} · ${SFL()} g sat fat limit a day`;
 $('twk').addEventListener('click',e=>{const b=e.target.closest('[data-td]');if(!b)return;TD=+b.dataset.td;drawToday();$('twk').querySelector('[aria-selected=true]')?.focus()});
 const phone=()=>matchMedia('(max-width:700px)').matches;
 function setPD(i){PD=(i+7)%7;drawPlan();const b=$('dtabs').querySelector('[aria-selected=true]');b?.focus({preventScroll:true});b?.scrollIntoView({block:'nearest',inline:'nearest'})}
@@ -1871,7 +1873,7 @@ function render(){const r=cur,n=r.n,pk=n.p*4,ck=n.c*4,fk=n.f*9,t=pk+ck+fk||1,fav
  <div><h2 id="dt">${esc(r.name)}</h2><div class="meta">${esc(r.fmtN)} · ${esc(r.kid?STN[r.kid][1]+', '+STN[r.kid][2]:grp(r))}${r.tags.length?' · '+esc(r.tags.join(', ')):''}</div>
  <p class="fzn">${r.fz[0]?ICE:NOICE}${r.fz[0]?'Freezes well':'Best not frozen'}: ${esc(r.fz[1])}</p></div><div class="pic">${plate(r)}</div></div>
  <div class="sb">${addBlock(r)}<h3>${r.type==='Feeding'?'Per feed':'Per serving'}${r.kid?(r.type==='Feeding'?'':` · nutrition score ${r.sc}/100`):` · GLP-1 fit ${r.sc}/100`}</h3>
- <div class="nut">${[[n.kcal,'calories'],[Math.round(n.p)+' g','protein'],[sfx(n.sf)+' g · '+sfp(n.sf)+'%','sat fat · % daily value'],[Math.round(n.c)+' g','carbs'],[Math.round(n.fib)+' g','fiber'],[Math.round(Math.max(0,n.c-n.fib))+' g','net carbs'],[Math.round(n.f)+' g','fat'],[Math.round(n.sug)+' g','sugar'],[n.na+' mg','sodium']].map(([b,s])=>`<div><b>${b}</b><span>${s}</span></div>`).join('')}</div>
+ <div class="nut">${[[n.kcal,'calories'],[Math.round(n.p)+' g','protein'],[sfx(n.sf)+' g · '+sfp(n.sf)+'%',`sat fat · % of ${SFL()} g/day`],[Math.round(n.c)+' g','carbs'],[Math.round(n.fib)+' g','fiber'],[Math.round(Math.max(0,n.c-n.fib))+' g','net carbs'],[Math.round(n.f)+' g','fat'],[Math.round(n.sug)+' g','sugar'],[n.na+' mg','sodium']].map(([b,s])=>`<div><b>${b}</b><span>${s}</span></div>`).join('')}</div>
  <div class="split" role="img" aria-label="Calories from protein ${Math.round(pk/t*100)}%, carbs ${Math.round(ck/t*100)}%, fat ${Math.round(fk/t*100)}%"><i style="width:${pk/t*100}%;background:var(--band)"></i><i style="width:${ck/t*100}%;background:var(--lime)"></i><i style="width:${fk/t*100}%;background:var(--tom)"></i></div>
  <div class="legend"><span><i style="background:var(--band)"></i>Protein ${Math.round(pk/t*100)}%</span><span><i style="background:var(--lime)"></i>Carbs ${Math.round(ck/t*100)}%</span><span><i style="background:var(--tom)"></i>Fat ${Math.round(fk/t*100)}%</span></div>
  <ul class="notes">${(r.kid?kidNotes(r):notes(r)).map(x=>`<li>${esc(x)}</li>`).join('')}</ul>${advHtml(r)}
@@ -1898,7 +1900,7 @@ function drawToday(){const h=new Date().getHours(),ti=todayIdx(),sd=TD??ti,d=pla
  $('tdate').textContent=new Date().toLocaleDateString(undefined,{weekday:'long',month:'long',day:'numeric'});
  $('tmeals').innerHTML=Object.entries(MEALS).map(([m,mn])=>{const ids=d[m];if(!ids.length)return `<button type="button" class="mslot add" data-pick="${sd}|${m}">${IC.plus.replace('<svg','<svg width="22" height="22"')}<span>Add ${mn.toLowerCase()}</span></button>`;
   const r=R[ids[0]];return `<button type="button" class="mslot" data-open="${r.id}"><div class="th">${plate(r)}</div><div class="t"><h4>${mn}${ids.length>1?` · +${ids.length-1} more`:''}</h4><p>${esc(r.name)}</p></div></button>`}).join('');
- $('trings').innerHTML=[[s.kcal,plan.tk,'var(--ok)','cal',plan.tk?`of ${plan.tk} calories`:'calories'],[s.p,plan.tp,'var(--tom)','g',plan.tp?`of ${plan.tp} g protein`:'g protein']].map(([v,t,c,u,l])=>`<div class="ring">${ring(v,t,c)}<div><b>${Math.round(v)}${u==='g'?' g':''}</b><span>${l}</span></div></div>`).join('')+(KID?`<div class="ring">${ring(s.fe,kref(AGE).fe,'#ffb4c6')}<div><b>${Math.round(s.fe*10)/10} mg</b><span>iron of ${kref(AGE).fe} mg</span></div></div>`:`<div class="ring"><div><b>${Math.round(s.fib)} g</b><span>fiber · ${Math.round(s.f)} g fat</span></div></div><div class="ring"><div><b>${sfx(s.sf)} g</b><span>sat fat · ${sfp(s.sf)}% daily value</span></div></div>`);
+ $('trings').innerHTML=[[s.kcal,plan.tk,'var(--ok)','cal',plan.tk?`of ${plan.tk} calories`:'calories'],[s.p,plan.tp,'var(--tom)','g',plan.tp?`of ${plan.tp} g protein`:'g protein']].map(([v,t,c,u,l])=>`<div class="ring">${ring(v,t,c)}<div><b>${Math.round(v)}${u==='g'?' g':''}</b><span>${l}</span></div></div>`).join('')+(KID?`<div class="ring">${ring(s.fe,kref(AGE).fe,'#ffb4c6')}<div><b>${Math.round(s.fe*10)/10} mg</b><span>iron of ${kref(AGE).fe} mg</span></div></div>`:`<div class="ring"><div><b>${Math.round(s.fib)} g</b><span>fiber · ${Math.round(s.f)} g fat</span></div></div><div class="ring"><div><b>${sfx(s.sf)} g</b><span>sat fat · ${sfp(s.sf)}% of ${SFL()} g limit</span></div></div>`);
  $('twk').innerHTML=dayTabs(sd,'td');
  const day=Math.floor(Date.now()/864e5),pool=KID?U().filter(r=>r.kid===AGE&&(r.type!=='Feeding'||['nb','yi'].includes(AGE))).sort((a,b)=>b.sc-a.sc).slice(0,120):mains.filter(r=>r.sc>=90&&r.n.f<=14&&dietOk(r,$('fd').value));const rr=rng(day+1),seen=new Set(),picks=[];
  while(picks.length<6&&pool.length&&seen.size<pool.length){const r=pool[Math.floor(rr()*pool.length)];if(seen.has(r.id))continue;seen.add(r.id);if(!KID&&picks.some(x=>x.pk===r.pk||x.g===r.g))continue;picks.push(r)}
@@ -1913,7 +1915,7 @@ function drawPlan(){const tk=plan.tk||0,tp=plan.tp||0,ti=todayIdx();if(PD==null)
   ${Object.entries(MEALS).map(([m,mn])=>`<div class="slot" data-slot="${di}|${m}"><h4>${mn}</h4>${d[m].length?`<ul>${d[m].map((id,i)=>`<li draggable="true" data-drag="${di}|${m}|${i}"><span class="mini">${plate(R[id])}</span><button type="button" class="nm" data-open="${id}" title="${esc(R[id].name)}">${esc(R[id].name)}</button><button type="button" class="rm" data-rr="${di}|${m}|${i}" aria-label="Swap ${esc(R[id].name)} for another recipe" title="Swap for another recipe">${SHUF}</button><button type="button" class="rm" data-rm="${di}|${m}|${i}" aria-label="Remove ${esc(R[id].name)}">${IC.x.replace('<svg','<svg width="14" height="14"')}</button></li>`).join('')}</ul>`:''}
    <button type="button" class="find" data-pick="${di}|${m}" aria-label="Add ${mn.toLowerCase()} on ${DAYS[di]}">+ Add</button></div>`).join('')}</div>`}).join('');
  const all=plan.days.map(d=>sumN(dayIds(d))).filter(s=>s.kcal);
- $('avg').innerHTML=all.length?`<b>Planned-day average:</b> ${Math.round(all.reduce((a,s)=>a+s.kcal,0)/all.length)} cal, ${Math.round(all.reduce((a,s)=>a+s.p,0)/all.length)} g protein, ${Math.round(all.reduce((a,s)=>a+s.fib,0)/all.length)} g fiber, ${Math.round(all.reduce((a,s)=>a+s.f,0)/all.length)} g fat (${sfx(all.reduce((a,s)=>a+s.sf,0)/all.length)} g saturated, ${sfp(all.reduce((a,s)=>a+s.sf,0)/all.length)}% daily value) across ${all.length} planned day${all.length>1?'s':''}.`:'<b>Your week is empty.</b> Press “Auto-fill empty meals” for a starting plan (it follows the cuisine, protein, diet and calorie filters on the Recipes tab), or press + in any slot.'}
+ $('avg').innerHTML=all.length?`<b>Planned-day average:</b> ${Math.round(all.reduce((a,s)=>a+s.kcal,0)/all.length)} cal, ${Math.round(all.reduce((a,s)=>a+s.p,0)/all.length)} g protein, ${Math.round(all.reduce((a,s)=>a+s.fib,0)/all.length)} g fiber, ${Math.round(all.reduce((a,s)=>a+s.f,0)/all.length)} g fat (${sfx(all.reduce((a,s)=>a+s.sf,0)/all.length)} g saturated, ${sfp(all.reduce((a,s)=>a+s.sf,0)/all.length)}% of the ${SFL()} g daily limit) across ${all.length} planned day${all.length>1?'s':''}.`:'<b>Your week is empty.</b> Press “Auto-fill empty meals” for a starting plan (it follows the cuisine, protein, diet and calorie filters on the Recipes tab), or press + in any slot.'}
 function drawFavs(){const l=[...favs].map(id=>R[id]).filter(Boolean);$('favgrid').innerHTML=l.length?l.map(r=>card(r)).join(''):`<p class="empty" style="grid-column:1/-1">No favorites yet. Open any recipe and press the heart, or press F while a recipe is open.</p>`}
 
 /* ---------- grocery ---------- */
@@ -2151,7 +2153,7 @@ if(KID){const sel=id=>`<label class="agesel">${esc(KNAME)} is<select id="${id}">
  document.querySelector('#v-today .vhead .row').insertAdjacentHTML('afterbegin',sel('tage'));document.querySelector('#v-planner .pctl').insertAdjacentHTML('afterbegin',sel('page'));
  document.querySelector('#v-today .vhead[style] p').textContent=`Foods for ${KNAME}’s stage, refreshed each day.`;
  for(const id of ['tage','page'])$(id).addEventListener('change',()=>{AGE=$(id).value;for(const x of ['tage','page'])$(x).value=AGE;try{localStorage.setItem(AGEK,AGE);localStorage.setItem(LS+'kids-ts',Date.now())}catch(e){}
-  const rf=kref(AGE);plan.tk=rf.kcal;plan.tp=rf.p;$('pk').value=plan.tk;$('ppr').value=plan.tp;savePlan();kst=AGE;type='All';drawTypes();run();refresh();toast(`Showing foods for ${STN[AGE][1].toLowerCase()} (${STN[AGE][2]})`)})}
+  const rf=kref(AGE);plan.tk=rf.kcal;plan.tp=rf.p;$('pk').value=plan.tk;$('ppr').value=plan.tp;$('psf').value=String(SFL());savePlan();kst=AGE;type='All';drawTypes();run();refresh();toast(`Showing foods for ${STN[AGE][1].toLowerCase()} (${STN[AGE][2]})`)})}
 
 for(const id of ['fk','fpr'])$(id).addEventListener('input',()=>{clearTimeout(tm);tm=setTimeout(run,250)});
 $('reset').addEventListener('click',()=>{for(const k of ctl){if(k==='fv')$(k).checked=false;else if(k==='fs')$(k).value='score';else $(k).value=''}type='All';if(KID){kst=AGE;drawTypes()}for(const x of $('types').children)x.setAttribute('aria-pressed',x.dataset.t==='All');run()});
@@ -2169,7 +2171,8 @@ $('tAuto').addEventListener('click',()=>autoFill());$('auto').addEventListener('
 for(const id of ['tShuf','shuf'])$(id).addEventListener('click',()=>autoFill(true));
 $('clear').addEventListener('click',()=>{const before=snap(),chk={...plan.chk};plan.days=blank().days;plan.chk={};savePlan();refresh();toast('Week cleared',()=>{plan.days=before;plan.chk=chk;savePlan();refresh()})});
 for(const [id,key] of [['pp','people'],['pk','tk'],['ppr','tp']])$(id).addEventListener('input',()=>{plan[key]=Math.max(0,+$(id).value||0);savePlan();clearTimeout(tm);tm=setTimeout(refresh,200)});
-$('pp').value=plan.people;$('pk').value=plan.tk;$('ppr').value=plan.tp;
+$('pp').value=plan.people;$('pk').value=plan.tk;$('ppr').value=plan.tp;$('psf').value=String(SFL());
+$('psf').addEventListener('change',()=>{plan.sfl=+$('psf').value===20?20:13;savePlan();$('tsum').textContent=targetsLine();draw();refresh()});
 $('v-planner').addEventListener('click',e=>{const rr=e.target.closest('[data-rr]');if(rr){const [d,m,i]=rr.dataset.rr.split('|');reroll(+d,m,+i);return}const rm=e.target.closest('[data-rm]');if(!rm)return;const [d,m,i]=rm.dataset.rm.split('|'),before=snap(),nm=R[plan.days[+d][m][+i]].name;plan.days[+d][m].splice(+i,1);savePlan();refresh();toast(`Removed ${nm.length>30?'meal':nm}`,undoTo(before))});
 /* drag and drop between slots */
 let drag=null;
