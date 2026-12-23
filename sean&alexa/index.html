@@ -709,6 +709,11 @@ ol.steps li::before{font-weight:400;background:var(--ink);color:var(--inv)}
 }
 @media(min-width:901px){.tact{display:flex;flex-wrap:wrap;gap:10px}.tact .phone{display:inline-flex}}
 @media(prefers-reduced-motion:reduce){body{transition:none}.g3 .g3c,.k3 .sheet{animation:none}}
+/* send to Reminders */
+.remway{padding:16px 18px;border-radius:18px;background:var(--bg2);margin-top:12px}.remway h3{font-size:20px}.remway>p{margin:4px 0 12px}
+.remway details{margin-top:12px}.remway summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;align-items:center}.remway summary::before{content:"▸";margin-right:8px}.remway details[open] summary::before{content:"▾"}
+.remway ol{margin:4px 0 0;padding-left:22px}.remway li{margin-bottom:9px}.remway .sm{margin-left:4px}
+@media(max-width:640px){#groc .vhead .gstap{grid-column:1/-1}}
 </style>
 </head>
 <body>
@@ -2178,10 +2183,40 @@ function grocery(){const n=Math.max(1,+plan.people||1),G1={},F1={},S1=new Set(),
 let gl=[];
 function drawGroc(){gl=grocery();const n=Math.max(1,+plan.people||1),all=gl.reduce((a,o)=>a+o.items.length,0),done=gl.reduce((a,o)=>a+o.items.filter(it=>plan.chk[it.key]).length,0);
  $('groc').innerHTML=`<div class="vhead"><div><h2>Grocery list</h2><p id="gmsg" role="status">${all?`${done} of ${all} items in the cart · for ${n} ${n>1?'people':'person'} (change on the planner) · grain and bean amounts are cooked, with dry or canned equivalents`:'Your list is empty. Add meals on the <a href="#planner">Meal planner</a> and their ingredients gather here.'}</p></div>
- <div class="row"><label class="chk gstap"><input type="checkbox" id="gstap"${plan.staples?' checked':''}> We have kitchen staples</label><button type="button" class="btn pri" id="gcopy">${IC.copy}Copy list</button><button type="button" class="btn" id="gclr">Uncheck all</button></div></div>
+ <div class="row"><label class="chk gstap"><input type="checkbox" id="gstap"${plan.staples?' checked':''}> We have kitchen staples</label><button type="button" class="btn pri" id="grem">Send to Reminders</button><button type="button" class="btn" id="gcopy">${IC.copy}Copy list</button><button type="button" class="btn" id="gclr">Uncheck all</button></div></div>
  ${plan.staples&&gl.hid.length?`<p class="fine">Not listed, since you have them: ${esc([...new Set(gl.hid)].join(', '))}. Untick “We have kitchen staples” to include them.</p>`:''}
  ${all?`<div class="gprog"><i style="--w:${done/all*100}%"></i></div>`:''}
  <div class="gcols">${gl.map(o=>`<div class="gcat"><h3>${esc(o.c)}<small>${o.items.filter(it=>!plan.chk[it.key]).length} left</small></h3>${o.items.map(it=>`<label class="gi${plan.chk[it.key]?' done':''}"><input type="checkbox" data-g="${esc(it.key)}"${plan.chk[it.key]?' checked':''}><span>${esc(it.t)}</span></label>`).join('')}</div>`).join('')}</div>`}
+/* ---------- grocery list to Apple Reminders ----------
+   Apple gives web pages no way to write to Reminders, so there are two routes: a small Shortcut the person
+   makes once (Apple's shortcuts:// link hands it the list), and copying one item per line to paste in. */
+const REM_SC='Meal Groceries';
+/* "broccoli florets: 10 ½ oz (300 g)" reads better as a reminder as "Broccoli florets, 10 ½ oz" */
+const remLine=t=>{t=t.replace(/^For side dishes: (.*)$/,'$1 (for side dishes)').replace(/ \(\d+ g\)/g,'').replace(': ',', ');return t[0].toUpperCase()+t.slice(1)};
+const remItems=()=>grocery().flatMap(o=>o.items).filter(it=>!plan.chk[it.key]).map(it=>remLine(it.t));
+function remCopy(txt,msg){return navigator.clipboard.writeText(txt).then(()=>toast(msg),()=>toast('Your browser blocked copying. Use “Copy list” or select the text by hand.'))}
+function showRem(){const l=remItems();if(!l.length)return toast('Nothing to send: every item is ticked or the list is empty');
+ let d=$('remdlg');if(!d){d=document.createElement('div');d.className='dlg';d.id='remdlg';d.setAttribute('role','dialog');d.setAttribute('aria-modal','true');d.setAttribute('aria-labelledby','remt');document.body.append(d);
+  const shut=()=>{d.hidden=true;$('grem')?.focus()};
+  d.addEventListener('click',e=>{if(e.target===d||e.target.closest('[data-rx]'))return shut();
+   if(e.target.closest('[data-rname]'))remCopy(REM_SC,'Name copied');
+   if(e.target.closest('[data-rcopy]'))remCopy(remItems().join('\n'),'Copied. Now paste it into a new reminder');
+   if(e.target.closest('#rgo'))try{localStorage.setItem('glp1-rem','1')}catch(x){}});
+  /* before the app's own Escape handler, which would also leave an open recipe */
+  addEventListener('keydown',e=>{if(e.key==='Escape'&&!d.hidden){e.stopPropagation();shut()}},true)}
+ const one=!!window.STANDALONE,n=l.length,done=lsGet('glp1-rem');
+ d.innerHTML=`<div class="ardlg"><div class="arh"><h2 id="remt">Send to Apple Reminders</h2><button type="button" class="ib" data-rx aria-label="Close">${IC.x}</button></div>
+ <p class="arp">${n} item${n>1?'s':''} still to buy, one reminder each. Ticked items are left out. Sending again adds everything again, so clear the old ones first.${/Mac|iPhone|iPad|iPod/.test(navigator.userAgent)?'':' Open this page on your iPhone, iPad or Mac to use it.'}</p>
+ ${one?`<section class="remway"><h3>One tap</h3><p>Uses a small shortcut you make once on your iPhone.</p><a class="btn pri" id="rgo" href="shortcuts://run-shortcut?name=${encodeURIComponent(REM_SC)}&amp;input=text&amp;text=${encodeURIComponent(l.join('\n'))}">Send ${n} item${n>1?'s':''}</a>
+ <details${done?'':' open'}><summary>First time? Make the shortcut</summary><ol>
+ <li>In <b>Reminders</b>, make a list called <b>Groceries</b>, or use one you have. If you set its type to Groceries, it sorts items by aisle.</li>
+ <li>Open the <b>Shortcuts</b> app, tap <b>+</b>, and name the new shortcut <b>${REM_SC}</b>. The name has to match exactly. <button type="button" class="btn sm" data-rname>Copy name</button></li>
+ <li>Add the action <b>Split Text</b>. Tap its <b>Text</b> box and choose <b>Shortcut Input</b>, so it reads “Split Shortcut Input by New Lines”.</li>
+ <li>Add <b>Repeat with Each</b> below it.</li>
+ <li>Add <b>Add New Reminder</b> and drag it between Repeat and End Repeat. Set the reminder to <b>Repeat Item</b> and the list to <b>Groceries</b>.</li>
+ <li>Tap <b>Done</b>, come back here and tap <b>Send</b>. Your iPhone asks for permission the first time.</li></ol></details></section>`:''}
+ <section class="remway"><h3>Copy and paste</h3><p>${one?'No setup. ':''}Copy the items, open your list in Reminders, tap <b>New Reminder</b> and paste. Each line usually becomes its own reminder.${one?'':' For a one-tap button, open the website version of this app on your iPhone.'}</p><button type="button" class="btn${one?'':' pri'}" data-rcopy>${IC.copy}Copy ${n} item${n>1?'s':''}</button></section></div>`;
+ d.hidden=false;d.querySelector('[data-rx]').focus()}
 function copyList(){const n=Math.max(1,+plan.people||1);gl=grocery();const txt=`Grocery list (${n} ${n>1?'people':'person'})\n`+gl.map(o=>`\n${o.c}\n`+o.items.filter(it=>!plan.chk[it.key]).map(it=>`- ${it.t}`).join('\n')).join('\n');
  navigator.clipboard.writeText(txt).then(()=>toast('Grocery list copied: paste it into Notes or a message'),()=>toast('Your browser blocked copying. Select the list and copy it by hand.'))}
 
@@ -2210,7 +2245,7 @@ function reroll(d,m,i){const dd=plan.days[d],old=R[dd[m][i]],{ms,bf,sn,ok}=pools
 /* ---------- command palette ---------- */
 let palMode=null,palItems=[],palSel=0;
 const CMDS=[...VIEWS.map(([k,n])=>({t:`Go to ${n}`,k:'view '+k,ic:IC[k],run:()=>{location.hash=k}})),
- {t:'Add a recipe from a link or pasted text',k:'new import paste',ic:IC.plus,run:()=>showAdd()},{t:'Auto-fill empty meals this week',ic:IC.bolt,run:()=>autoFill()},{t:'Shuffle the whole week',ic:IC.bolt,run:()=>autoFill(true)},{t:'Copy grocery list',ic:IC.copy,run:copyList},
+ {t:'Add a recipe from a link or pasted text',k:'new import paste',ic:IC.plus,run:()=>showAdd()},{t:'Auto-fill empty meals this week',ic:IC.bolt,run:()=>autoFill()},{t:'Shuffle the whole week',ic:IC.bolt,run:()=>autoFill(true)},{t:'Send grocery list to Apple Reminders',k:'iphone apple shortcut export',ic:IC.copy,run:()=>showRem()},{t:'Copy grocery list',ic:IC.copy,run:copyList},
  {t:'Clear recipe filters',ic:IC.broom,run:()=>{$('reset').click();location.hash='recipes'}},{t:'Keyboard shortcuts',ic:IC.keys,run:()=>showKeys()},...(window.STANDALONE?[]:[{t:'Get the app (install on phone or computer)',ic:IC.plus,run:()=>showGet()}])];
 function openPal(mode){palMode=mode||null;$('pal').hidden=false;$('pq').value='';
  $('pctx').textContent=palMode?`Adding to ${palMode.d===todayIdx()?'today':DAYS[palMode.d]} · ${MEALS[palMode.m]}`:'';palDraw();$('pq').focus()}
@@ -2415,7 +2450,7 @@ $('v-planner').addEventListener('drop',e=>{const s=e.target.closest('[data-slot]
  if(+d===+fd&&m===fm)return refresh();const before=snap(),[id]=plan.days[+fd][fm].splice(+fi,1);plan.days[+d][m].push(id);savePlan();refresh();toast(`Moved to ${DAYS[+d]} ${MEALS[m].toLowerCase()}`,undoTo(before))});
 $('v-planner').addEventListener('dragend',()=>{drag=null;for(const x of document.querySelectorAll('.slot.over'))x.classList.remove('over')});
 $('v-grocery').addEventListener('click',e=>{if(e.target.closest('#gclr')){const chk={...plan.chk};plan.chk={};savePlan();refresh();toast('All items unchecked',()=>{plan.chk=chk;savePlan();refresh()});return}
- if(e.target.closest('#gcopy'))copyList()});
+ if(e.target.closest('#gcopy'))copyList();if(e.target.closest('#grem'))showRem()});
 $('v-grocery').addEventListener('change',e=>{if(e.target.id==='gstap'){plan.staples=e.target.checked?1:0;savePlan();drawGroc();badges();return}const g=e.target.dataset?.g;if(g==null)return;if(e.target.checked)plan.chk[g]=1;else delete plan.chk[g];savePlan();drawGroc();badges()});
 const typing=e=>/INPUT|SELECT|TEXTAREA/.test(e.target.tagName)||e.target.isContentEditable;
 document.addEventListener('keydown',e=>{
