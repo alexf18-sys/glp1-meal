@@ -4,8 +4,8 @@
  "start_url": "./#today",
  "scope": "./",
  "display": "standalone",
- "background_color": "#ffffff",
- "theme_color": "#173f2b",
+ "background_color": "#ffc93c",
+ "theme_color": "#ffc93c",
  "description": "Meals for Sean & Alexa, and baby-to-kid foods for Amelia, with planners, grocery lists and nutrition.",
  "icons": [
   {

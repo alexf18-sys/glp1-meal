@@ -4,8 +4,8 @@
  "start_url": "./#today",
  "scope": "./",
  "display": "standalone",
- "background_color": "#ffffff",
- "theme_color": "#173f2b",
+ "background_color": "#ffc93c",
+ "theme_color": "#ffc93c",
  "description": "Marisa & Alex's high-protein GLP-1 meals, planner and grocery list, with room for children's foods.",
  "icons": [
   {
