@@ -1770,20 +1770,20 @@ const SHARED=(()=>{let a=null;try{if(Array.isArray(window.SHARED_RECIPES))a=wind
 for(const c of SHARED)if(c&&typeof c==='object'){c.shared=true;addCustom(c)}
 const enc=id=>R[id]?.uid?'u:'+R[id].uid:id,dec=x=>typeof x==='string'&&x.startsWith('u:')?UID.get(x.slice(2)):x;
 const ser=()=>{const o=JSON.parse(JSON.stringify(plan));o.days=o.days.map(d=>{for(const m in d)d[m]=d[m].map(enc);return d});o.favs=[...favs].map(enc);return o};
-try{const x=JSON.parse(lsGet(KP+'plan')||'null');if(x&&Array.isArray(x.days)&&x.days.length===7)plan=Object.assign(blank(),x)}catch(e){canSave=false}
+try{const x=JSON.parse(lsGet(KP+'plan')||'null');if(x&&Array.isArray(x.days)&&x.days.length===7)plan=fixPlan(x)}catch(e){canSave=false}
 if(!FAMILY)try{const old=JSON.parse(lsGet('glp1-favs')||'[]');if(old.length&&!plan.favs.length)plan.favs=old}catch(e){}
 if(!Array.isArray(plan.custom))plan.custom=[];for(const c of plan.custom)addCustom(c);
 const clean=()=>{for(const d of plan.days)for(const m in MEALS)d[m]=(d[m]||[]).map(dec).filter(id=>R[id]&&!R[id].gone);plan.favs=(plan.favs||[]).map(dec).filter(id=>R[id]&&!R[id].gone)};clean();
 let favs=new Set(plan.favs);
 if(!plan.favT||typeof plan.favT!=='object')plan.favT={};
 /* each favorite remembers when it was last added (+time) or removed (-time); devices merge favorites one by one, newest change wins */
-function favMerge(a,b){const T={},put=(k,t)=>{if(Math.abs(t)>Math.abs(T[k]||0))T[k]=t};
+function favMerge(a,b){const T={},put=(k,t)=>{const o=T[k]||0;if(Math.abs(t)>Math.abs(o)||t===-o&&t>0)T[k]=t};
  for(const p of [a,b]){if(!p)continue;const ft=p.favT&&typeof p.favT==='object'?p.favT:{};
   for(const k in ft)if(+ft[k])put(k,+ft[k]);for(const k of Array.isArray(p.favs)?p.favs:[])if(!(String(k) in ft))put(String(k),1)}
  return{favT:T,favs:Object.keys(T).filter(k=>T[k]>0).map(k=>k.startsWith('u:')?k:+k)}}
 function favSame(a,b){const c=p=>{const t=p&&p.favT||{};return JSON.stringify(Object.keys(t).sort().map(k=>[k,+t[k]]))};return c(a)===c(b)}
 
-let recent=[];try{recent=JSON.parse(lsGet(KP+'recent')||'[]').map(dec).filter(id=>R[id])}catch(e){}
+let recent=[];try{recent=[...new Set(JSON.parse(lsGet(KP+'recent')||'[]').map(dec))].filter(id=>R[id])}catch(e){}
 const dayIds=d=>Object.keys(MEALS).flatMap(m=>d[m]);
 const sumN=ids=>{const s={kcal:0,p:0,c:0,f:0,fib:0,fe:0,ca:0,sf:0};for(const id of ids)for(const k in s)s[k]+=+R[id].n[k]||0;return s};
 const sfx=v=>{v=+v||0;return v<10?Math.round(v*10)/10:Math.round(v)};
@@ -1792,9 +1792,28 @@ const SFLg=()=>Math.round(SFL());
 const sfp=sf=>Math.round((+sf||0)*100/SFL());
 
 /* sync */
-const planData=()=>{const o=ser();return{people:plan.people,tk:plan.tk,tp:plan.tp,days:o.days,chk:plan.chk,favs:o.favs,favT:o.favT||{},custom:plan.custom||[],staples:plan.staples||0,sfl:plan.sfl||13}};
+/* ---------- saved data over time: damaged saves, clocks, new days, several tabs ---------- */
+/* time of an edit; always later than the edit it replaces, even if another device's clock is ahead of this one */
+const stamp=old=>Math.max(Date.now(),Math.abs(+old||0)+1);
+/* fills in anything missing or of the wrong kind, so one bad value can't stop the app from opening */
+function fixPlan(x){const p=Object.assign(blank(),x),ob=o=>o&&typeof o==='object'&&!Array.isArray(o)?o:{},ar=a=>Array.isArray(a)?a:[];
+ p.days=DAYS.map((_,i)=>{const d=ob(ar(p.days)[i]);return Object.fromEntries(Object.keys(MEALS).map(m=>[m,ar(d[m])]))});
+ p.chk=ob(p.chk);p.favT=ob(p.favT);p.favs=ar(p.favs);p.custom=ar(p.custom);return p}
+/* switches to a plan that came from another tab or device */
+function usePlan(x){plan=fixPlan(x);for(const c of plan.custom)addCustom(c);clean();favs=new Set(plan.favs);dropTicks();
+ $('pp').value=plan.people;$('pk').value=plan.tk;$('ppr').value=plan.tp;$('psf').value=plan.sfl===20?'20':'13';sfOpts()}
+/* forgets ticks for items that have left the list, or they would still count as bought when they come back */
+function dropTicks(){const s=plan.staples;plan.staples=0;const on=new Set(grocery().flatMap(o=>o.items.map(it=>it.key)));plan.staples=s;for(const k in plan.chk)if(!on.has(k))delete plan.chk[k]}
+/* the calendar date n days from today; counting in 24-hour steps goes wrong when the clocks change */
+const dateIn=n=>{const d=new Date();return new Date(d.getFullYear(),d.getMonth(),d.getDate()+n,12)};
+let dayNow=new Date().toDateString();
+function newDay(){const k=new Date().toDateString();if(k===dayNow)return;dayNow=k;TD=PD=null;if(!cur)tgt=null;dropTicks();refresh()}
+setInterval(newDay,60000);
+document.addEventListener('visibilitychange',()=>{if(document.hidden)return;newDay();if(view==='today')drawToday()});
+addEventListener('storage',e=>{if(e.key!==KP+'plan'||!e.newValue)return;try{usePlan(JSON.parse(e.newValue));refresh()}catch(x){}});
+const planData=()=>{const o=ser();return{people:plan.people,tk:plan.tk,tp:plan.tp,days:o.days,chk:plan.chk,favs:o.favs,favT:o.favT||{},custom:plan.custom||[],staples:plan.staples||0,sfl:plan.sfl||13,at:+lsGet(KP+'at')||0}};
 let sync='connecting',sdoc=null,wTimer=null,writing=false,dirty=false;
-function savePlan(){{const o=new Set(plan.favs),n=Date.now();if(!plan.favT||typeof plan.favT!=='object')plan.favT={};for(const x of favs)if(!o.has(x))plan.favT[enc(x)]=n;for(const x of o)if(!favs.has(x))plan.favT[enc(x)]=-n}plan.favs=[...favs];try{localStorage.setItem(KP+'plan',JSON.stringify(ser()));if(FAMILY)localStorage.setItem(KP+'ts',Date.now())}catch(e){canSave=false}if(FAMILY)try{ghSoon()}catch(e){}if(sync==='synced'){dirty=true;clearTimeout(wTimer);wTimer=setTimeout(push,700)}}
+function savePlan(){{const o=new Set(plan.favs);if(!plan.favT||typeof plan.favT!=='object')plan.favT={};for(const x of favs)if(!o.has(x))plan.favT[enc(x)]=stamp(plan.favT[enc(x)]);for(const x of o)if(!favs.has(x))plan.favT[enc(x)]=-stamp(plan.favT[enc(x)])}plan.favs=[...favs];try{localStorage.setItem(KP+'plan',JSON.stringify(ser()));localStorage.setItem(KP+'at',stamp(lsGet(KP+'at')));if(FAMILY)localStorage.setItem(KP+'ts',stamp(lsGet(KP+'ts')))}catch(e){canSave=false}if(FAMILY)try{ghSoon()}catch(e){}if(sync==='synced'){dirty=true;clearTimeout(wTimer);wTimer=setTimeout(push,700)}}
 async function push(){if(writing||!dirty||!sdoc)return;writing=true;dirty=false;
  try{await sdoc.set(JSON.parse(JSON.stringify(planData())))}catch(e){sync='failed';refresh()}
  writing=false;if(dirty)push()}
@@ -1804,8 +1823,9 @@ async function push(){if(writing||!dirty||!sdoc)return;writing=true;dirty=false;
   sdoc=db.doc('data/users/'+id+'/'+(FAMILY?KP.replace(/-$/,''):'plan'));
   sdoc.onSnapshot(snap=>{if(snap.metadata?.fromCache)return;clearTimeout(fail);
    if(snap.exists){if(!writing&&!dirty){const x=snap.data();if(x&&Array.isArray(x.days)&&x.days.length===7&&JSON.stringify(x)!==JSON.stringify(planData())){
-     const mf=favMerge(planData(),x);for(const c of x.custom||[])addCustom(c);plan=Object.assign(blank(),JSON.parse(JSON.stringify(x)));plan.favs=mf.favs;plan.favT=mf.favT;clean();favs=new Set(plan.favs);if(!favSame(mf,x)){dirty=true;clearTimeout(wTimer);wTimer=setTimeout(push,700)}
-     $('pp').value=plan.people;$('pk').value=plan.tk;$('ppr').value=plan.tp;$('psf').value=plan.sfl===20?'20':'13';sfOpts();try{localStorage.setItem(KP+'plan',JSON.stringify(ser()))}catch(e){}}}
+     const me=planData(),mf=favMerge(me,x),rt=+x.at||0,mine=me.at>rt;usePlan({...JSON.parse(JSON.stringify(mine?me:x)),favs:mf.favs,favT:mf.favT});try{localStorage.setItem(KP+'at',Math.max(me.at,rt))}catch(e){}
+     if(mine||!favSame(mf,x)){dirty=true;clearTimeout(wTimer);wTimer=setTimeout(push,700)}
+     try{localStorage.setItem(KP+'plan',JSON.stringify(ser()))}catch(e){}}}
     sync='synced';refresh()}
    else if(sync!=='synced'){sync='synced';if(plan.days.some(d=>dayIds(d).length)||favs.size){dirty=true;push()}refresh()}},
    ()=>{clearTimeout(fail);sync='failed';refresh()})}
@@ -1889,7 +1909,7 @@ function showKids(){let list=KIDS.map(k=>({...k,age:(()=>{const a=lsGet(`${LS}${
   if(e.target.closest('[data-kadd]')){read();let n=1;while(list.some(k=>k.id==='k'+n))n++;list.push({id:'k'+n,name:'',own:true,age:'nb'});draw();[...d.querySelectorAll('.krow [data-f=name]')].pop().focus();return}
   const rm=e.target.closest('[data-krm]');if(rm){read();const k=list[+rm.dataset.krm];if(k.name&&!confirm(`Remove ${k.name}? Their planner and favorites stay saved, but they won’t show until you add them again.`))return;list.splice(+rm.dataset.krm,1);draw();return}
   if(e.target.closest('[data-ksave]')){read();if(list.some(k=>!k.name)){$('kerr').textContent='Give every child a name.';return}
-   try{localStorage.setItem(LS+'kids',JSON.stringify(list.map(({id,name,own},i)=>({id,name,own:!i||own}))));for(const k of list)localStorage.setItem(`${LS}${k.id}-age`,k.age);localStorage.setItem(LS+'kids-ts',Date.now());
+   try{localStorage.setItem(LS+'kids',JSON.stringify(list.map(({id,name,own},i)=>({id,name,own:!i||own}))));for(const k of list)localStorage.setItem(`${LS}${k.id}-age`,k.age);localStorage.setItem(LS+'kids-ts',stamp(lsGet(LS+'kids-ts')));
     if(PROF!=='sa'&&!list.some(k=>k.id===PROF))localStorage.setItem(LS+'profile','sa')}catch(x){}
    (typeof ghSync==='function'?ghSync().catch(()=>{}):Promise.resolve()).finally(()=>location.reload())}};
  draw();d.hidden=false;(d.querySelector('[data-f=name]')||d.querySelector('[data-kadd]')).focus()}
@@ -1922,12 +1942,14 @@ function ghSync(noReload){if(gh.busy)return gh.busy;gh.state='busy';ghShow();
   const ids=new Set(['sa',...out.kids.list.map(k=>k.id),...Object.keys(remote.plans||{})]);
   for(const id of ids){if(!PIDRE.test(id))continue;const rp=remote.plans?.[id],rt=+rp?.ts||0,lt=tsOf(`${LS}${id}-ts`),valid=rp&&rp.plan&&Array.isArray(rp.plan.days)&&rp.plan.days.length===7;
    let lp=null;try{lp=JSON.parse(lsGet(`${LS}${id}-plan`)||'null')}catch(e){}
-   if(valid&&rt>lt){const mf=favMerge(lt?lp:null,rp.plan),np={...rp.plan,favs:mf.favs,favT:mf.favT},own=!favSame(mf,rp.plan),ts=own?Date.now():rt;
+   if(valid&&rt>lt){const mf=favMerge(lt?lp:null,rp.plan),np={...rp.plan,favs:mf.favs,favT:mf.favT},own=!favSame(mf,rp.plan),ts=own?stamp(rt):rt;
     localStorage.setItem(`${LS}${id}-plan`,JSON.stringify(np));localStorage.setItem(`${LS}${id}-ts`,String(ts));out.plans[id]={ts,plan:np};if(own)push=true;if(KP===`${LS}${id}-`)curChanged=true}
    else if(lt&&lp){if(valid){const mf=favMerge(lp,rp.plan);if(!favSame(mf,lp)){lp={...lp,favs:mf.favs,favT:mf.favT};localStorage.setItem(`${LS}${id}-plan`,JSON.stringify(lp));if(KP===`${LS}${id}-`)curChanged=true}
-     if(!favSame(mf,rp.plan)&&lt<=rt){const ts=Date.now();localStorage.setItem(`${LS}${id}-ts`,String(ts));out.plans[id]={ts,plan:lp};push=true;continue}}
+     if(!favSame(mf,rp.plan)&&lt<=rt){const ts=stamp(rt);localStorage.setItem(`${LS}${id}-ts`,String(ts));out.plans[id]={ts,plan:lp};push=true;continue}}
     out.plans[id]={ts:lt,plan:lp};if(lt>rt)push=true}
    else if(valid)out.plans[id]={ts:rt,plan:rp.plan}}
+  /* before uploading, so a tap during the upload builds on the merged plan */
+  if(curChanged){usePlan(JSON.parse(lsGet(KP+'plan')));refresh();toast('Updated from another device')}
   gh.pending=push&&!ghTok();
   if(push&&ghTok()){const body={message:`Save ${HH.name}’s meals`,content:b64e(JSON.stringify(out,null,1)),branch:'main'};if(sha)body.sha=sha;
    const w=await fetch(GHAPI,{method:'PUT',headers:{...ghH(),'Content-Type':'application/json'},body:JSON.stringify(body)});
@@ -1935,11 +1957,9 @@ function ghSync(noReload){if(gh.busy)return gh.busy;gh.state='busy';ghShow();
    if(!w.ok)throw new Error(w.status===401?'bad-token':w.status===403||w.status===404?'no-write':'http '+w.status)}
   gh.state='ok';gh.err='';gh.at=Date.now();
   if(kidsChanged&&!noReload){location.reload();return}
-  if(curChanged){const x=JSON.parse(lsGet(KP+'plan'));for(const c of x.custom||[])addCustom(c);plan=Object.assign(blank(),x);clean();favs=new Set(plan.favs);
-   $('pp').value=plan.people;$('pk').value=plan.tk;$('ppr').value=plan.tp;$('psf').value=plan.sfl===20?'20':'13';sfOpts();refresh();toast('Updated from another device')}
   return}})().catch(e=>{gh.state='err';gh.err=e.message;throw e}).finally(()=>{gh.busy=null;ghShow()});
  return gh.busy}
-function ghSoon(){if(!GHON)return;if(!ghTok()){gh.pending=true;ghShow();return}clearTimeout(ghT);ghT=setTimeout(()=>{ghT=null;ghSync().catch(()=>{})},3000)}
+function ghSoon(){if(!GHON)return;if(!ghTok()){gh.pending=true;ghShow();return}clearTimeout(ghT);ghT=setTimeout(()=>{ghT=null;Promise.resolve(gh.busy).catch(()=>{}).then(()=>ghSync()).catch(()=>{})},3000)}
 function ghLine(){if(!ghTok())return gh.pending?'Changes saved on this device only · Connect GitHub':gh.state==='ok'?'Showing what’s saved on GitHub · Connect to save':'Saved on this device · Connect GitHub';
  return gh.state==='busy'||ghT?'Saving to GitHub…':gh.state==='err'?(gh.err==='bad-token'||gh.err==='no-write'?'GitHub can’t save: check the token':'GitHub sync paused · Retry'):gh.state==='ok'?'Saved to GitHub':'Connecting to GitHub…'}
 function ghNote(){return ghTok()?`${WHO}’s plan, grocery list and favorites save to GitHub, so every device sees them. `:`${WHO}’s plan, grocery list and favorites are saved on this device. Connect GitHub (bottom of the sidebar) to share them across devices. `}
@@ -1968,8 +1988,8 @@ if(GHON){const s=$('sync');s.setAttribute('role','button');s.tabIndex=0;s.title=
  setInterval(()=>{if(ghTok()&&!document.hidden&&!ghT)ghSync().catch(()=>{})},60000)}
 /* ---------- redesign: week strip, phone day view, collapsible targets, list view, phone top bar ---------- */
 var TD,PD; /* the day shown on Today and the day shown in the phone planner (var: drawToday/drawPlan can run before this line) */
-function dayTabs(sel,key){const ti=todayIdx(),now=Date.now();
- return plan.days.map((dd,i)=>{const s=sumN(dayIds(dd)),kp=plan.tk?s.kcal/plan.tk:0,pp=plan.tp?s.p/plan.tp:0,dt=new Date(now+(i-ti)*864e5).getDate();
+function dayTabs(sel,key){const ti=todayIdx();
+ return plan.days.map((dd,i)=>{const s=sumN(dayIds(dd)),kp=plan.tk?s.kcal/plan.tk:0,pp=plan.tp?s.p/plan.tp:0,dt=dateIn(i-ti).getDate();
   return `<button type="button" role="tab" aria-selected="${i===sel}" data-${key}="${i}" class="${i===ti?'is-today':''}" aria-label="${DAYS[i]}${i===ti?' (today)':''}: ${s.kcal?`${Math.round(s.kcal)} calories, ${Math.round(s.p)} g protein`:'nothing planned'}">
    <span class="dh"><b>${DAYS[i].slice(0,3)}</b><small>${i===ti?'Today':dt}</small></span>
    <span class="m${kp>1.05?' over':''}"><i style="--w:${Math.min(100,kp*100)}%"></i></span><span class="m p"><i style="--w:${Math.min(100,pp*100)}%"></i></span>
@@ -2138,7 +2158,7 @@ function drawToday(){const h=new Date().getHours(),ti=todayIdx(),sd=TD??ti,d=pla
   const r=R[ids[0]];return `<button type="button" class="mslot" data-open="${r.id}"><div class="th">${plate(r)}</div><div class="t"><h4>${mn}${ids.length>1?` · +${ids.length-1} more`:''}</h4><p>${esc(r.name)}</p></div></button>`}).join('');
  $('trings').innerHTML=[[s.kcal,plan.tk,'var(--ok)','cal',plan.tk?`of ${plan.tk} calories`:'calories'],[s.p,plan.tp,'var(--tom)','g',plan.tp?`of ${plan.tp} g protein`:'g protein']].map(([v,t,c,u,l])=>`<div class="ring">${ring(v,t,c)}<div><b>${Math.round(v)}${u==='g'?' g':''}</b><span>${l}</span></div></div>`).join('')+(KID?`<div class="ring">${ring(s.fe,kref(AGE).fe,'#ffb4c6')}<div><b>${Math.round(s.fe*10)/10} mg</b><span>iron of ${kref(AGE).fe} mg</span></div></div>`:`<div class="ring"><div><b>${Math.round(s.fib)} g</b><span>fiber · ${Math.round(s.f)} g fat</span></div></div><div class="ring"><div><b>${sfx(s.sf)} g</b><span>sat fat · ${sfp(s.sf)}% of ${SFLg()} g limit</span></div></div>`);
  $('twk').innerHTML=dayTabs(sd,'td');
- const day=Math.floor(Date.now()/864e5),pool=KID?U().filter(r=>r.kid===AGE&&(r.type!=='Feeding'||['nb','yi'].includes(AGE))).sort((a,b)=>b.sc-a.sc).slice(0,120):mains.filter(r=>r.sc>=90&&r.n.f<=14&&dietOk(r,$('fd').value));const rr=rng(day+1),seen=new Set(),picks=[];
+ const td=dateIn(0),day=Math.floor(Date.UTC(td.getFullYear(),td.getMonth(),td.getDate())/864e5),pool=KID?U().filter(r=>r.kid===AGE&&(r.type!=='Feeding'||['nb','yi'].includes(AGE))).sort((a,b)=>b.sc-a.sc).slice(0,120):mains.filter(r=>r.sc>=90&&r.n.f<=14&&dietOk(r,$('fd').value));const rr=rng(day+1),seen=new Set(),picks=[];
  while(picks.length<6&&pool.length&&seen.size<pool.length){const r=pool[Math.floor(rr()*pool.length)];if(seen.has(r.id))continue;seen.add(r.id);if(!KID&&picks.some(x=>x.pk===r.pk||x.g===r.g))continue;picks.push(r)}
  $('tpicks').innerHTML=picks.map(r=>card(r)).join('')}
 function drawPlan(){const tk=plan.tk||0,tp=plan.tp||0,ti=todayIdx();if(PD==null)PD=ti;
@@ -2237,13 +2257,13 @@ function pools(){if(KID){const al=$('fal').value,ok=r=>dietOk(r,$('fd').value)&&
 function autoFill(all){const {ms,bf,sn,feed}=pools();
  if(KID&&!ms.length&&feed.length){const before=snap();plan.days=blank().days;plan.days.forEach((dd,i)=>dd.B.push(feed[i%feed.length].id));savePlan();refresh();toast('Under 6 months it’s milk only: added a daily feeding guide',undoTo(before));return}
  if(!ms.length){toast('No mains match your Recipes filters. Loosen them and try again.');return}
- const before=snap();if(all===true||!plan.days.some(dd=>Object.keys(MEALS).some(m=>!dd[m].length))){all=true;plan.days=blank().days}
+ const before=snap(),chk=plan.chk;if(all===true||!plan.days.some(dd=>Object.keys(MEALS).some(m=>!dd[m].length))){all=true;plan.days=blank().days;plan.chk={}}
  const used=new Set(plan.days.flatMap(dayIds));let added=0;
  plan.days.forEach(dd=>{const prot=new Set(dayIds(dd).map(id=>R[id].pk).filter(Boolean));
   const take=(pool,m)=>{if(dd[m].length||!pool.length)return null;const r=pickFrom(pool,x=>used.has(x.id)||(x.pk&&prot.has(x.pk)));used.add(r.id);if(r.pk)prot.add(r.pk);dd[m].push(r.id);added++;return r};
   take(bf,'B');take(KID?[]:ms.filter(r=>['bowl','salad','wrap','soup','zood','taco'].includes(r.fm)),'L')||take(ms,'L');
   const dn=take(ms.filter(r=>!['salad','wrap'].includes(r.fm)),'D');if(dn&&!dn.kid&&!dn.custom){const v=pair(dn)[0];if(v)dd.D.push(v[1].id)}take(sn,'S')});
- savePlan();refresh();toast(all?'Shuffled the whole week':`Filled ${added} empty meal${added>1?'s':''}`,undoTo(before))}
+ savePlan();refresh();toast(all?'Shuffled the whole week':`Filled ${added} empty meal${added>1?'s':''}`,()=>{if(all)plan.chk=chk;undoTo(before)()})}
 function reroll(d,m,i){const dd=plan.days[d],old=R[dd[m][i]],{ms,bf,sn,ok}=pools();const used=new Set(plan.days.flatMap(dayIds)),prot=new Set(dayIds(dd).filter(x=>x!==old.id).map(x=>R[x].pk).filter(Boolean));
  let pool=old.role?SIDES.filter(r=>r.role===old.role&&ok(r)).sort((a,b)=>b.sc-a.sc):KID?U().filter(r=>r.kid===old.kid&&r.type===old.type&&ok(r)).sort((a,b)=>b.sc-a.sc):old.type==='Main'?ms:old.type==='Breakfast'?bf:old.type==='Snack'||old.type==='Dessert'?sn:U().filter(r=>r.type===old.type&&ok(r)).sort((a,b)=>b.sc-a.sc);
  pool=pool.filter(r=>r.id!==old.id);if(!pool.length){toast('No other recipes match your filters');return}
@@ -2424,7 +2444,7 @@ $('stages').addEventListener('click',e=>{const b=e.target.closest('[data-st]');i
 if(KID){const sel=id=>`<label class="agesel">${esc(KNAME)} is<select id="${id}">${ST.map(([k,n,a])=>`<option value="${k}"${k===AGE?' selected':''}>${n} · ${a}</option>`).join('')}</select></label>`;
  document.querySelector('#v-today .vhead .row').insertAdjacentHTML('afterbegin',sel('tage'));document.querySelector('#v-planner .pctl').insertAdjacentHTML('afterbegin',sel('page'));
  document.querySelector('#v-today .vhead[style] p').textContent=`Foods for ${KNAME}’s stage, refreshed each day.`;
- for(const id of ['tage','page'])$(id).addEventListener('change',()=>{AGE=$(id).value;for(const x of ['tage','page'])$(x).value=AGE;try{localStorage.setItem(AGEK,AGE);localStorage.setItem(LS+'kids-ts',Date.now())}catch(e){}
+ for(const id of ['tage','page'])$(id).addEventListener('change',()=>{AGE=$(id).value;for(const x of ['tage','page'])$(x).value=AGE;try{localStorage.setItem(AGEK,AGE);localStorage.setItem(LS+'kids-ts',stamp(lsGet(LS+'kids-ts')))}catch(e){}
   const rf=kref(AGE);plan.tk=rf.kcal;plan.tp=rf.p;$('pk').value=plan.tk;$('ppr').value=plan.tp;$('psf').value=plan.sfl===20?'20':'13';sfOpts();savePlan();kst=AGE;type='All';drawTypes();run();refresh();toast(`Showing foods for ${STN[AGE][1].toLowerCase()} (${STN[AGE][2]})`)})}
 
 for(const id of ['fk','fpr'])$(id).addEventListener('input',()=>{clearTimeout(tm);tm=setTimeout(run,250)});
@@ -2577,7 +2597,7 @@ function remount3(){if(!K3)return;main3.paused=!!cur;if(cur)return;dish3?.unmoun
   document.head.append(s)}
  applyLV()}
 
-run();setView(view);route();
+dropTicks();run();setView(view);route();
 }
 </script>
 <script>if('serviceWorker' in navigator)addEventListener('load',()=>{const had=!!navigator.serviceWorker.controller;navigator.serviceWorker.addEventListener('controllerchange',()=>{if(had)location.reload()});navigator.serviceWorker.register('sw.js').catch(()=>{})})</script>
