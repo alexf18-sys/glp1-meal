@@ -1799,8 +1799,8 @@ const stamp=old=>Math.max(Date.now(),Math.abs(+old||0)+1);
 function fixPlan(x){const p=Object.assign(blank(),x),ob=o=>o&&typeof o==='object'&&!Array.isArray(o)?o:{},ar=a=>Array.isArray(a)?a:[];
  p.days=DAYS.map((_,i)=>{const d=ob(ar(p.days)[i]);return Object.fromEntries(Object.keys(MEALS).map(m=>[m,ar(d[m])]))});
  p.chk=ob(p.chk);p.favT=ob(p.favT);p.favs=ar(p.favs);p.custom=ar(p.custom);return p}
-/* switches to a plan that came from another tab or device */
-function usePlan(x){plan=fixPlan(x);for(const c of plan.custom)addCustom(c);clean();favs=new Set(plan.favs);dropTicks();
+/* switches to a plan that came from another tab or device; an undo from before would take the other's changes out again */
+function usePlan(x){for(const b of document.querySelectorAll('.toast button'))b.parentNode.remove();plan=fixPlan(x);for(const c of plan.custom)addCustom(c);clean();favs=new Set(plan.favs);dropTicks();
  $('pp').value=plan.people;$('pk').value=plan.tk;$('ppr').value=plan.tp;$('psf').value=plan.sfl===20?'20':'13';sfOpts()}
 /* forgets ticks for items that have left the list, or they would still count as bought when they come back */
 function dropTicks(){const s=plan.staples;plan.staples=0;const on=new Set(grocery().flatMap(o=>o.items.map(it=>it.key)));plan.staples=s;for(const k in plan.chk)if(!on.has(k))delete plan.chk[k]}
@@ -1811,21 +1811,46 @@ function newDay(){const k=new Date().toDateString();if(k===dayNow)return;dayNow=
 setInterval(newDay,60000);
 document.addEventListener('visibilitychange',()=>{if(document.hidden)return;newDay();if(view==='today')drawToday()});
 addEventListener('storage',e=>{if(e.key!==KP+'plan'||!e.newValue)return;try{usePlan(JSON.parse(e.newValue));refresh()}catch(x){}});
-const planData=()=>{const o=ser();return{people:plan.people,tk:plan.tk,tp:plan.tp,days:o.days,chk:plan.chk,favs:o.favs,favT:o.favT||{},custom:plan.custom||[],staples:plan.staples||0,sfl:plan.sfl||13,at:+lsGet(KP+'at')||0}};
-let sync='connecting',sdoc=null,wTimer=null,writing=false,dirty=false;
-function savePlan(){{const o=new Set(plan.favs);if(!plan.favT||typeof plan.favT!=='object')plan.favT={};for(const x of favs)if(!o.has(x))plan.favT[enc(x)]=stamp(plan.favT[enc(x)]);for(const x of o)if(!favs.has(x))plan.favT[enc(x)]=-stamp(plan.favT[enc(x)])}plan.favs=[...favs];try{localStorage.setItem(KP+'plan',JSON.stringify(ser()));localStorage.setItem(KP+'at',stamp(lsGet(KP+'at')));if(FAMILY)localStorage.setItem(KP+'ts',stamp(lsGet(KP+'ts')))}catch(e){canSave=false}if(FAMILY)try{ghSoon()}catch(e){}if(sync==='synced'){dirty=true;clearTimeout(wTimer);wTimer=setTimeout(push,700)}}
-async function push(){if(writing||!dirty||!sdoc)return;writing=true;dirty=false;
- try{await sdoc.set(JSON.parse(JSON.stringify(planData())))}catch(e){sync='failed';refresh()}
+/* ---------- combining two devices' changes ----------
+   Each device keeps the last version it shared with the others (the base). Whatever differs from it was changed since,
+   so both sides' changes can be kept, and a removed meal stays removed. */
+const canon=o=>JSON.stringify(o,(k,v)=>v&&typeof v==='object'&&!Array.isArray(v)?Object.fromEntries(Object.keys(v).sort().map(x=>[x,v[x]])):v),alike=(a,b)=>canon(a)===canon(b);
+const without=(a,b)=>{const c=[...b];return a.filter(x=>{const i=c.indexOf(x);if(i>=0)c.splice(i,1);return i<0})};
+function merge3(base,mine,theirs,mineNewer){const b=fixPlan(base),m=fixPlan(mine),t=fixPlan(theirs),o={...(mineNewer?m:t)};
+ const pick=(b,m,t)=>alike(m,t)||alike(t,b)?m:alike(m,b)?t:mineNewer?m:t;
+ /* both changed one meal: if they only added dishes keep them all, if either swapped or removed one the newer choice wins.
+    With more than a week's worth of such meals both sides planned the whole week, and adding up would double it */
+ const clash=(b,m,t)=>!alike(m,t)&&!alike(m,b)&&!alike(t,b),whole=b.days.flatMap((d,i)=>Object.keys(MEALS).filter(k=>clash(d[k],m.days[i][k],t.days[i][k]))).length>7;
+ const meal=(b,m,t)=>!whole&&clash(b,m,t)&&!without(b,m).length&&!without(b,t).length?[...m,...without(t,m)]:pick(b,m,t);
+ const byUid=l=>Object.fromEntries(l.filter(c=>c&&c.uid).map(c=>[c.uid,c])),keys=(...l)=>[...new Set(l.flatMap(Object.keys))];
+ for(const k of ['people','tk','tp','staples','sfl'])o[k]=pick(b[k],m[k],t[k]);
+ o.days=b.days.map((d,i)=>Object.fromEntries(Object.keys(MEALS).map(k=>[k,meal(d[k],m.days[i][k],t.days[i][k])])));
+ o.chk={};for(const k of keys(m.chk,t.chk))if(pick(!!b.chk[k],!!m.chk[k],!!t.chk[k]))o.chk[k]=1;
+ const [cb,cm,ct]=[b,m,t].map(p=>byUid(p.custom));o.custom=keys(ct,cm).map(k=>pick(cb[k],cm[k],ct[k])).filter(Boolean);
+ return Object.assign(o,favMerge(m,t))}
+function samePlan(a,b){const c=x=>{const p=fixPlan(x);return canon([+p.people,+p.tk,+p.tp,+p.staples||0,p.sfl===20?20:13,p.days,Object.keys(p.chk).sort(),p.custom])};return c(a)===c(b)&&favSame(a,b)}
+/* without a base (the first time two devices meet) the newer plan wins and only favorites are combined */
+const combine=(base,mine,theirs,mineNewer)=>base?merge3(base.plan,mine,theirs,mineNewer):{...(mineNewer?mine:theirs),...favMerge(mine,theirs)};
+/* ---------- end of combining ---------- */
+/* saved values, also remembered in memory for browsers that block storage */
+const kept={},keep=(k,v)=>{kept[k]=String(v);localStorage.setItem(k,v)},saved=k=>{try{return JSON.parse(lsGet(k)??kept[k]??'null')}catch(e){return null}};
+/* claude.ai: takes the cloud copy into this device's plan; true if this device has something the cloud doesn't */
+function fold(x){x=JSON.parse(JSON.stringify(x));const now=planData(),me={...now,...saved(KP+'plan'),at:now.at},base=saved(KP+'base'),rt=+x.at||0;if(rt<(base?.ts||0))return false;
+ const np=combine(base,me,x,me.at>rt),mine=!samePlan(np,x),theirs=!samePlan(np,me);if(theirs)usePlan(np);
+ try{keep(KP+'at',!mine?rt:theirs||me.at<=rt?stamp(Math.max(me.at,rt)):me.at)}catch(e){}try{keep(KP+'base',JSON.stringify({ts:rt,plan:x}))}catch(e){}
+ if(theirs){try{keep(KP+'plan',JSON.stringify(ser()))}catch(e){}refresh()}return mine}
+const planData=()=>{const o=ser();return{people:plan.people,tk:plan.tk,tp:plan.tp,days:o.days,chk:plan.chk,favs:o.favs,favT:o.favT||{},custom:plan.custom||[],staples:plan.staples||0,sfl:plan.sfl||13,at:+saved(KP+'at')||0}};
+let held=[],sync='connecting',sdoc=null,wTimer=null,writing=false,dirty=false;
+function savePlan(){{const o=new Set(plan.favs);if(!plan.favT||typeof plan.favT!=='object')plan.favT={};for(const x of favs)if(!o.has(x))plan.favT[enc(x)]=stamp(plan.favT[enc(x)]);for(const x of o)if(!favs.has(x))plan.favT[enc(x)]=-stamp(plan.favT[enc(x)])}plan.favs=[...favs];try{keep(KP+'at',stamp(saved(KP+'at')))}catch(e){}try{keep(KP+'plan',JSON.stringify(ser()));if(FAMILY)localStorage.setItem(KP+'ts',stamp(lsGet(KP+'ts')))}catch(e){canSave=false}if(FAMILY)try{ghSoon()}catch(e){}if(sync==='synced'){dirty=true;clearTimeout(wTimer);wTimer=setTimeout(push,700)}}
+async function push(){if(writing||!dirty||!sdoc)return;writing=true;dirty=false;held=[];
+ try{const c=await sdoc.get();if(c.exists&&!c.metadata?.fromCache)fold(c.data());const d=JSON.parse(JSON.stringify(planData()));await sdoc.set(d);for(const h of held)if(!samePlan(h,d))fold(h);try{keep(KP+'base',JSON.stringify({ts:d.at,plan:d}))}catch(e){}if(!samePlan(planData(),d))dirty=true}catch(e){sync='failed';refresh()}
  writing=false;if(dirty)push()}
 (async()=>{const fail=setTimeout(()=>{if(sync==='connecting'){sync='local';refresh()}},10000);
  try{const [db,user]=await Promise.all([window.claude?.use?.('db'),window.claude?.use?.('user')]);const id=db&&user?await user.id():null;
   if(!id){clearTimeout(fail);sync='local';refresh();return}
   sdoc=db.doc('data/users/'+id+'/'+(FAMILY?KP.replace(/-$/,''):'plan'));
-  sdoc.onSnapshot(snap=>{if(snap.metadata?.fromCache)return;clearTimeout(fail);
-   if(snap.exists){if(!writing&&!dirty){const x=snap.data();if(x&&Array.isArray(x.days)&&x.days.length===7&&JSON.stringify(x)!==JSON.stringify(planData())){
-     const me=planData(),mf=favMerge(me,x),rt=+x.at||0,mine=me.at>rt;usePlan({...JSON.parse(JSON.stringify(mine?me:x)),favs:mf.favs,favT:mf.favT});try{localStorage.setItem(KP+'at',Math.max(me.at,rt))}catch(e){}
-     if(mine||!favSame(mf,x)){dirty=true;clearTimeout(wTimer);wTimer=setTimeout(push,700)}
-     try{localStorage.setItem(KP+'plan',JSON.stringify(ser()))}catch(e){}}}
+  sdoc.onSnapshot(snap=>{if(snap.metadata?.fromCache||snap.metadata?.hasPendingWrites)return;clearTimeout(fail);
+   if(snap.exists){if(writing)held.push(snap.data());else if(fold(snap.data())){dirty=true;clearTimeout(wTimer);wTimer=setTimeout(push,700)}
     sync='synced';refresh()}
    else if(sync!=='synced'){sync='synced';if(plan.days.some(d=>dayIds(d).length)||favs.size){dirty=true;push()}refresh()}},
    ()=>{clearTimeout(fail);sync='failed';refresh()})}
@@ -1941,20 +1966,21 @@ function ghSync(noReload){if(gh.busy)return gh.busy;gh.state='busy';ghShow();
   else{out.kids=lk;if(lk.ts>(+rk?.ts||0))push=true}
   const ids=new Set(['sa',...out.kids.list.map(k=>k.id),...Object.keys(remote.plans||{})]);
   for(const id of ids){if(!PIDRE.test(id))continue;const rp=remote.plans?.[id],rt=+rp?.ts||0,lt=tsOf(`${LS}${id}-ts`),valid=rp&&rp.plan&&Array.isArray(rp.plan.days)&&rp.plan.days.length===7;
-   let lp=null;try{lp=JSON.parse(lsGet(`${LS}${id}-plan`)||'null')}catch(e){}
-   if(valid&&rt>lt){const mf=favMerge(lt?lp:null,rp.plan),np={...rp.plan,favs:mf.favs,favT:mf.favT},own=!favSame(mf,rp.plan),ts=own?stamp(rt):rt;
-    localStorage.setItem(`${LS}${id}-plan`,JSON.stringify(np));localStorage.setItem(`${LS}${id}-ts`,String(ts));out.plans[id]={ts,plan:np};if(own)push=true;if(KP===`${LS}${id}-`)curChanged=true}
-   else if(lt&&lp){if(valid){const mf=favMerge(lp,rp.plan);if(!favSame(mf,lp)){lp={...lp,favs:mf.favs,favT:mf.favT};localStorage.setItem(`${LS}${id}-plan`,JSON.stringify(lp));if(KP===`${LS}${id}-`)curChanged=true}
-     if(!favSame(mf,rp.plan)&&lt<=rt){const ts=stamp(rt);localStorage.setItem(`${LS}${id}-ts`,String(ts));out.plans[id]={ts,plan:lp};push=true;continue}}
-    out.plans[id]={ts:lt,plan:lp};if(lt>rt)push=true}
-   else if(valid)out.plans[id]={ts:rt,plan:rp.plan}}
+   const key=`${LS}${id}-`,lp=lt?saved(key+'plan'):null,base=saved(key+'base'),put=(ts,plan)=>{out.plans[id]={ts,plan};localStorage.setItem(key+'ts',String(ts));localStorage.setItem(key+'base',JSON.stringify({ts:rt,plan:rp.plan}));
+    if(!lp||!samePlan(plan,lp)){localStorage.setItem(key+'plan',JSON.stringify(plan));if(KP===key)curChanged=true}};
+   if(valid&&!lp)put(rt||1,rp.plan);
+   /* a copy older than the last shared one is a late answer: keep ours, and GitHub refuses the save if it was wrong */
+   else if(valid&&rt>=(base?.ts||0)){const np=combine(base,lp,rp.plan,lt>rt);
+    if(samePlan(np,rp.plan))put(rt,np);else{push=true;put(lt>rt&&samePlan(np,lp)?lt:stamp(Math.max(lt,rt)),np)}}
+   else if(lp){out.plans[id]={ts:lt,plan:lp};if(lt>rt)push=true}}
   /* before uploading, so a tap during the upload builds on the merged plan */
   if(curChanged){usePlan(JSON.parse(lsGet(KP+'plan')));refresh();toast('Updated from another device')}
   gh.pending=push&&!ghTok();
   if(push&&ghTok()){const body={message:`Save ${HH.name}’s meals`,content:b64e(JSON.stringify(out,null,1)),branch:'main'};if(sha)body.sha=sha;
    const w=await fetch(GHAPI,{method:'PUT',headers:{...ghH(),'Content-Type':'application/json'},body:JSON.stringify(body)});
    if((w.status===409||w.status===422)&&attempt===0)continue;
-   if(!w.ok)throw new Error(w.status===401?'bad-token':w.status===403||w.status===404?'no-write':'http '+w.status)}
+   if(!w.ok)throw new Error(w.status===401?'bad-token':w.status===403||w.status===404?'no-write':'http '+w.status)
+   for(const id in out.plans)localStorage.setItem(`${LS}${id}-base`,JSON.stringify(out.plans[id]))}
   gh.state='ok';gh.err='';gh.at=Date.now();
   if(kidsChanged&&!noReload){location.reload();return}
   return}})().catch(e=>{gh.state='err';gh.err=e.message;throw e}).finally(()=>{gh.busy=null;ghShow()});

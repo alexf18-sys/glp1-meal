@@ -23,20 +23,22 @@ function github(first) {
   return g }
 
 /* ---- one phone or computer ---- */
-async function device(t, { at = '2026-10-14T15:00:00Z', tz = NY, plan, recent, ls = {}, gh, claude } = {}) {
+async function device(t, { at = '2026-10-14T15:00:00Z', tz = NY, plan, recent, ls = {}, gh, claude, net = {} } = {}) {
   const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 }, serviceWorkers: 'block' }); t.ctx.push(ctx);
   await ctx.clock.install({ time: new Date(at) });
   await ctx.route(/fonts\.g|\.jpg/, r => r.abort());
-  await ctx.route('https://api.github.com/**', gh ? gh.route : r => r.fulfill({ status: 404, body: '{}' }));
+  await ctx.route('https://api.github.com/**', gh ? r => net.off ? r.abort() : gh.route(r) : r => r.fulfill({ status: 404, body: '{}' }));
   if (claude) { // the claude.ai build: same page, without the website's flags
     await ctx.route(/\/(index\.html)?$/, async r => { const x = await r.fetch(); await r.fulfill({ response: x, body: (await x.text()).replace('window.STANDALONE=1;', '').replace('window.FAMILY=1;', '') }) });
-    await ctx.exposeFunction('__set', d => { claude.doc = d; claude.writes++ }); await ctx.exposeFunction('__get', () => claude.offline ? 'offline' : claude.doc);
-    await ctx.addInitScript(() => { const wait = () => new Promise(r => { const f = () => window.__connect ? r() : setTimeout(f, 20); f() });
-      window.claude = { use: async n => n === 'user' ? { id: async () => 'u1' } : n === 'db' ? { doc: () => ({ set: d => window.__set(d), onSnapshot: async (cb, bad) => { await wait(); const d = await window.__get(); if (d === 'offline') return bad(); cb({ exists: !!d, data: () => d, metadata: {} }) } }) } : null } }) }
+    await ctx.exposeFunction('__set', async d => { if (net.off) return false; if (claude.onSet) await claude.onSet(claude); claude.doc = d; claude.writes++; for (const q of claude.pages) if (!q.isClosed() && !q.net.off) await q.evaluate(d => window.__cb?.(d), d); return true });
+    await ctx.exposeFunction('__get', () => net.off ? 'offline' : claude.doc);
+    await ctx.addInitScript(() => { const wait = () => new Promise(r => { const f = () => window.__connect ? r() : setTimeout(f, 20); f() }), snap = d => ({ exists: !!d, data: () => d, metadata: { fromCache: false, hasPendingWrites: false } }), read = async () => { const d = await window.__get(); if (d === 'offline') throw { code: 'unavailable' }; return snap(d) };
+      const doc = { get: read, set: async d => { if (!await window.__set(d)) throw { code: 'unavailable' } }, onSnapshot: async (cb, bad) => { await wait(); try { cb(await read()); window.__cb = d => cb(snap(d)) } catch (e) { bad(e) } } };
+      window.claude = { use: async n => n === 'user' ? { id: async () => 'u1' } : n === 'db' ? { doc: () => doc } : null } }) }
   const pre = claude ? 'glp1-' : KEY, seed = { 'glp1-layout': 'cards', ...(gh ? { 'glp1-ghtok': 'test' } : {}), ...(plan !== undefined ? { [pre + 'plan']: typeof plan === 'string' ? plan : JSON.stringify(plan) } : {}), ...(recent ? { [pre + 'recent']: JSON.stringify(recent) } : {}), ...ls };
   await ctx.addInitScript(s => { const g = HTMLCanvasElement.prototype.getContext; HTMLCanvasElement.prototype.getContext = function (k, ...a) { return /webgl/.test(k) ? null : g.call(this, k, ...a) };
     if (!localStorage.getItem('seeded')) { for (const k in s) localStorage.setItem(k, s[k]); localStorage.setItem('seeded', 1) } }, seed);
-  const d = { ctx, tab: async (hash = 'today') => { const p = await ctx.newPage(); p.setDefaultTimeout(8000); p.on('pageerror', e => t.errors.push(e.message)); p.cdp = await ctx.newCDPSession(p); await zone(p, d.tz); await p.goto(base + '#' + hash); return p }, tz };
+  const d = { ctx, tab: async (hash = 'today') => { const p = await ctx.newPage(); p.net = net; claude?.pages.push(p); p.setDefaultTimeout(8000); p.on('pageerror', e => t.errors.push(e.message)); p.cdp = await ctx.newCDPSession(p); await zone(p, d.tz); await p.goto(base + '#' + hash); return p }, tz };
   return d }
 const zone = (p, tz) => p.cdp.send('Emulation.setTimezoneOverride', { timezoneId: tz });
 const go = async (p, v) => { await p.evaluate(v => { location.hash = v }, v); await p.waitForTimeout(60) };
@@ -148,9 +150,59 @@ test('a tap while a save is uploading does not undo the other device', async t =
   const T = Date.parse('2026-10-14T12:00:00Z'), gh = github({ v: 1, kids: { ts: 0, list: [] }, plans: { sa: { ts: T + 5, plan: withMeals([[0, 'D', 5]]) } } }); let free, started; const begun = new Promise(r => started = r);
   gh.onPut = g => { g.onPut = null; started(); return new Promise(r => free = r) }; const p = await (await device(t, { gh, plan: planOf({ favs: [21], favT: { 21: T } }), ls: { [KEY + 'ts']: T } })).tab(); await begun;
   await addMeal(p, 8, 1, 'D'); free(); await settle(p); await settle(p); const s = await stored(p); assert.deepEqual([slot(s, 0, 'D'), slot(s, 1, 'D')], [[5], [8]]); assert.deepEqual(gh.doc.plans.sa.plan.days, s.days, 'saved to GitHub too') });
-test('a phone offline for eight days takes the newer plan and keeps its own favorites', async t => {
+test('first sync with no shared version yet: the newer plan wins and favorites are combined', async t => {
   const old = Date.parse('2026-10-06T12:00:00Z'), gh = github({ v: 1, kids: { ts: 0, list: [] }, plans: { sa: { ts: old + 8 * H.DAY, plan: withMeals([[0, 'D', 5]], { favs: [34], favT: { 34: old + 7 * H.DAY } }) } } });
   const p = await (await device(t, { gh, plan: withMeals([[4, 'L', 8]], { favs: [21], favT: { 21: old } }), ls: { [KEY + 'ts']: old } })).tab(); await settle(p); const s = await stored(p); assert.deepEqual(slot(s, 0, 'D'), [5]); assert.deepEqual([...s.favs].sort(), [21, 34]) });
+
+/* ================= combining changes made apart ================= */
+// two devices that agree on `start`, then both go offline; work() edits, meet() brings them back one after the other
+async function apart(t, start, over = {}) {
+  const gh = github(), T = Date.parse('2026-10-14T12:00:00Z'), nets = [{}, {}], [A, B] = await Promise.all(nets.map(async (net, i) => (await device(t, { gh, net, at: '2026-10-14T15:00:00Z', ...(i ? {} : { plan: start, ls: { [KEY + 'ts']: T } }), ...over })).tab())); await settle(A); await pull(B); await pull(A);
+  assert.deepEqual((await stored(B)).days, (await stored(A)).days, 'both start the same'); nets.forEach(n => { n.off = 1 });
+  return { A, B, gh, nets, meet: async (order = [0, 1, 0]) => { for (const i of order) { nets[i].off = 0; await pull([A, B][i]) } const a = await stored(A), b = await stored(B), pick = p => ({ days: p.days, chk: p.chk, people: p.people, tk: p.tk, tp: p.tp, custom: p.custom }); assert.deepEqual(pick(b), pick(a), 'both devices end the same');
+    const n = gh.puts; await pull(A); await pull(B); assert.equal(gh.puts, n, 'keeps saving'); return a } } }
+const tick = (p, k) => p.click(`#groc [data-g="${k}"]`), later = (p, m = 5) => p.clock.runFor(m * 60e3), swap = async (p, d, m, id) => { await go(p, 'planner'); await p.click(`[data-rm="${d}|${m}|0"]`); await addMeal(p, id, d, m) };
+test('combine: meals added on two phones are both kept', async t => {
+  const x = await apart(t, withMeals([[0, 'D', 5]])); await addMeal(x.A, 8, 1, 'D'); await later(x.B); await addMeal(x.B, 11, 3, 'L'); const s = await x.meet(); assert.deepEqual([slot(s, 0, 'D'), slot(s, 1, 'D'), slot(s, 3, 'L')], [[5], [8], [11]]) });
+test('combine: ticks in the shop survive someone editing the plan at home', async t => {
+  const x = await apart(t, withMeals([[0, 'D', 5]])); await go(x.A, 'grocery'); await tick(x.A, 'chicken'); await tick(x.A, 'eggplant'); await later(x.B); await addMeal(x.B, 8, 1, 'D'); const s = await x.meet(); assert.deepEqual(Object.keys(s.chk).sort(), ['chicken', 'eggplant']); assert.deepEqual(slot(s, 1, 'D'), [8]) });
+test('combine: ticks from two phones add up, and an untick stays unticked', async t => {
+  const x = await apart(t, withMeals([[0, 'D', 5]], { chk: { oil: 1 } })); await go(x.A, 'grocery'); await tick(x.A, 'chicken'); await tick(x.A, 'oil'); await later(x.B); await go(x.B, 'grocery'); await tick(x.B, 'eggplant'); const s = await x.meet(); assert.deepEqual(Object.keys(s.chk).sort(), ['chicken', 'eggplant']) });
+for (const order of [[0, 1, 0], [1, 0, 1]]) test(`combine: a removed meal does not come back (${order[0] ? 'older' : 'newer'} device last)`, async t => {
+  const x = await apart(t, withMeals([[0, 'D', 5], [2, 'D', 21]])); await go(x.A, 'planner'); await x.A.click('[data-rm="0|D|0"]'); await later(x.B); await addMeal(x.B, 8, 1, 'D'); const s = await x.meet(order); assert.deepEqual([slot(s, 0, 'D'), slot(s, 1, 'D'), slot(s, 2, 'D')], [[], [8], [21]]) });
+test('combine: both add to the same meal: both dishes stay, the same dish once', async t => {
+  const x = await apart(t, withMeals([[0, 'D', 5]])); await addMeal(x.A, 8, 0, 'D'); await addMeal(x.A, 11, 0, 'D'); await later(x.B); await addMeal(x.B, 11, 0, 'D'); await addMeal(x.B, 21, 0, 'D'); assert.deepEqual([...slot(await x.meet(), 0, 'D')].sort((a, b) => a - b), [5, 8, 11, 21]) });
+for (const order of [[0, 1, 0], [1, 0, 1]]) test(`combine: both replace the same meal: the newer choice wins (sync order ${order.slice(0, 2)})`, async t => {
+  const x = await apart(t, withMeals([[0, 'D', 5]])); await swap(x.A, 0, 'D', 8); await later(x.B); await swap(x.B, 0, 'D', 11); assert.deepEqual(slot(await x.meet(order), 0, 'D'), [11]) });
+test('combine: two shuffles do not double the week', async t => {
+  const x = await apart(t, planOf()); for (const p of [x.A, x.B]) { await go(p, 'planner'); await p.click('#auto'); await later(x.B) } const b = await stored(x.B), s = await x.meet(); assert.ok(s.days.every(d => d.B.length === 1 && d.L.length === 1 && d.D.length <= 2)); assert.equal(b.days.length, 7) });
+test('combine: two people planning the same empty dinner both see both choices', async t => {
+  const x = await apart(t, planOf()); await addMeal(x.A, 8, 0, 'D'); await later(x.B); await addMeal(x.B, 11, 0, 'D'); assert.deepEqual([...slot(await x.meet(), 0, 'D')].sort((a, b) => a - b), [8, 11]) });
+test('combine: different targets changed on two phones are both kept', async t => {
+  const x = await apart(t, planOf()); await go(x.A, 'planner'); await x.A.evaluate(() => { const e = document.querySelector('#pk'); e.value = 1650; e.dispatchEvent(new Event('input', { bubbles: true })) }); await later(x.B); await go(x.B, 'planner'); await x.B.evaluate(() => { const e = document.querySelector('#pp'); e.value = 4; e.dispatchEvent(new Event('input', { bubbles: true })) }); const s = await x.meet(); assert.deepEqual([s.tk, s.people, s.tp], [1650, 4, 100]) });
+test('combine: recipes added on two phones are both kept, and a deleted one stays gone', async t => {
+  const c = n => ({ ...H.CUSTOM, uid: 'fakerecipe0' + n, name: 'Fake ' + n }), x = await apart(t, planOf({ custom: [c(1), c(2)] })), edit = async (p, fn) => { await p.evaluate(([k, s]) => { const q = JSON.parse(localStorage.getItem(k + 'plan')); q.custom = new Function('c', 'return ' + s)(q.custom); localStorage.setItem(k + 'plan', JSON.stringify(q)); localStorage.setItem(k + 'ts', Date.now()) }, [KEY, fn]); };
+  await edit(x.A, `[c[1], ${JSON.stringify(c(3))}]`); await later(x.B); await edit(x.B, `[...c, ${JSON.stringify(c(4))}]`); assert.deepEqual((await x.meet()).custom.map(r => r.uid).sort(), [2, 3, 4].map(n => 'fakerecipe0' + n)) });
+test('combine: a phone offline for eight days keeps what it changed', async t => {
+  const x = await apart(t, withMeals([[0, 'D', 5]])); await addMeal(x.A, 8, 1, 'D'); await x.B.clock.setSystemTime(new Date('2026-10-22T15:00:00Z')); await addMeal(x.B, 11, 3, 'L'); await x.A.clock.setSystemTime(new Date('2026-10-22T16:00:00Z')); const s = await x.meet([1, 0, 1]); assert.deepEqual([slot(s, 0, 'D'), slot(s, 1, 'D'), slot(s, 3, 'L')], [[5], [8], [11]]) });
+test('combine: a phone without a GitHub token keeps its own changes while taking in others', async t => {
+  const T = Date.parse('2026-10-14T12:00:00Z'), gh = github({ v: 1, kids: null, plans: { sa: { ts: T, plan: withMeals([[0, 'D', 5]]) } } }), p = await (await device(t, { gh })).tab(); await settle(p); await p.evaluate(() => localStorage.removeItem('glp1-ghtok')); await addMeal(p, 8, 1, 'D');
+  gh.doc.plans.sa = { ts: T + H.DAY, plan: withMeals([[0, 'D', 5], [3, 'L', 11]]) }; gh.sha++; await p.reload(); await p.clock.runFor(1000); await p.waitForTimeout(200); const s = await stored(p); assert.deepEqual([slot(s, 1, 'D'), slot(s, 3, 'L')], [[8], [11]]); assert.equal(gh.puts, 0) });
+test('combine: an old answer from GitHub does not undo what was just saved', async t => {
+  const T = Date.parse('2026-10-14T12:00:00Z'), gh = github({ v: 1, kids: null, plans: { sa: { ts: T, plan: withMeals([[0, 'D', 5]]) } } }), p = await (await device(t, { gh })).tab(); await settle(p); const old = structuredClone(gh.doc); await addMeal(p, 8, 1, 'D'); await settle(p); assert.equal(gh.puts, 1);
+  const now = gh.doc; gh.doc = old; gh.onPut = g => { g.doc = now; g.sha++; g.onPut = null }; await pull(p); assert.deepEqual(slot(await stored(p), 1, 'D'), [8]); await pull(p); assert.deepEqual(slot(gh.doc.plans.sa.plan, 1, 'D'), [8]) });
+test('combine: undo is withdrawn once another device has added something', async t => {
+  const gh = github(), A = await (await device(t, { gh, plan: withMeals([[0, 'D', 5]]), ls: { [KEY + 'ts']: Date.parse('2026-10-14T12:00:00Z') } })).tab('planner'); await settle(A); gh.doc.plans.sa = { ts: Date.parse('2026-10-14T15:30:00Z'), plan: withMeals([[0, 'D', 5], [3, 'L', 11]]) }; gh.sha++;
+  await A.click('[data-rm="0|D|0"]'); assert.equal(await A.locator('.toast button').count(), 1); await settle(A); assert.deepEqual([slot(await stored(A), 0, 'D'), slot(await stored(A), 3, 'L')], [[], [11]]); assert.equal(await A.locator('.toast button').count(), 0) });
+test('combine: 3,000 random pairs of edits never lose or invent anything', async () => {
+  const html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8'), a = html.indexOf('/* ---------- combining'), b = html.indexOf('/* ---------- end of combining'); assert.ok(a > 0 && b > a, 'combining code not found');
+  const merge = new Function(`const DAYS=Array(7).fill(0),MEALS={B:1,L:1,D:1,S:1},blank=()=>({people:2,tk:1400,tp:100,days:[],chk:{},favs:[],favT:{},custom:[],staples:0});${/function fixPlan[\s\S]*?return p}/.exec(html)[0]};${/function favMerge[\s\S]*?\n return\{.*/.exec(html)[0]};${html.slice(a, b)};return merge3`)();
+  let s = 1; const r = n => (s = s * 48271 % 2147483647) % n, slots = p => p.days.flatMap((d, i) => 'BLDS'.split('').map(m => [i, m, d[m]])), rnd = () => { const p = planOf(); for (let i = 0; i < 12; i++) p.days[r(7)]['BLDS'[r(4)]].push(r(9)); for (let i = 0; i < 6; i++) p.chk['k' + r(9)] = 1; return p };
+  const edit = p => { p = structuredClone(p); for (let i = r(6); i >= 0; i--) { const l = p.days[r(7)]['BLDS'[r(4)]]; if (r(2)) l.push(r(9)); else l.splice(0, 1); const k = 'k' + r(9); if (r(2)) p.chk[k] = 1; else delete p.chk[k] } if (r(3) === 0) p.tk = 1200 + r(5) * 100; return p }, J = JSON.stringify;
+  for (let i = 0; i < 3000; i++) { const base = rnd(), m = edit(base), th = edit(base), newer = !!r(2), o = merge(base, m, th, newer), back = merge(base, th, m, !newer);
+    assert.deepEqual(merge(base, m, base, newer).days, m.days); assert.deepEqual(merge(base, base, th, newer).days, th.days); assert.deepEqual(merge(base, m, m, newer).days, m.days);
+    for (const [d, k, got] of slots(o)) { const [x, y, z] = [base, m, th].map(p => p.days[d][k]); if (J(y) === J(z) || J(z) === J(x)) assert.deepEqual(got, y); else if (J(y) === J(x)) assert.deepEqual(got, z); assert.deepEqual([...got].sort(), [...back.days[d][k]].sort(), 'same answer on either device'); for (const id of got) assert.ok(y.includes(id) || z.includes(id)) }
+    for (let n = 0; n < 9; n++) { const k = 'k' + n, [x, y, z] = [base, m, th].map(p => !!p.chk[k]); assert.equal(!!o.chk[k], y === x ? z : y) } assert.equal(o.tk, back.tk) } });
 
 /* ================= damaged data ================= */
 const good = withMeals([[0, 'D', 5]], { favs: [21], favT: { 21: 5 } });
@@ -160,13 +212,13 @@ for (const k in DAMAGE) { const bad = () => { const p = structuredClone(good); D
   test(`GitHub copy with ${k} still syncs`, async t => { const gh = github({ v: 1, kids: null, plans: { sa: { ts: Date.parse('2026-10-14T12:00:00Z'), plan: bad() } } }), p = await (await device(t, { gh })).tab('planner'); await settle(p); assert.equal(await p.locator('[data-rm="0|D|0"]').count(), 1); assert.doesNotMatch(await p.innerText('#sync'), /paused/) }) }
 
 /* ================= claude.ai sync ================= */
-const cloud = doc => ({ doc, writes: 0 }), connect = async p => { await p.evaluate(() => { window.__connect = 1 }); await p.clock.runFor(200); await p.waitForTimeout(150); await p.clock.runFor(1500); await p.waitForTimeout(150) };
+const cloud = doc => ({ doc, writes: 0, pages: [] }), connect = async p => { await p.evaluate(() => { window.__connect = 1 }); await p.clock.runFor(200); await p.waitForTimeout(150); await p.clock.runFor(1500); await p.waitForTimeout(150) };
 test('claude.ai: a meal added before sync connects is kept', async t => {
   const c = cloud(withMeals([[0, 'D', 5]], { sfl: 13 })), p = await (await device(t, { claude: c, plan: withMeals([[0, 'D', 5]]) })).tab(); await addMeal(p, 8, 1, 'D'); await connect(p);
   assert.deepEqual(slot(await stored(p, 'glp1-plan'), 1, 'D'), [8]); assert.deepEqual(slot(c.doc, 1, 'D'), [8]); assert.deepEqual(slot(c.doc, 0, 'D'), [5]) });
 test('claude.ai: meals added offline are kept the next time it is online', async t => {
-  const c = cloud(withMeals([[0, 'D', 5]], { sfl: 13 })), d = await device(t, { claude: c, plan: withMeals([[0, 'D', 5]]) }), p = await d.tab(); await connect(p); c.offline = 1; await p.reload(); await connect(p); await addMeal(p, 8, 1, 'D');
-  c.offline = 0; await p.clock.setSystemTime(new Date('2026-10-17T15:00:00Z')); await p.reload(); await connect(p); assert.deepEqual(slot(await stored(p, 'glp1-plan'), 1, 'D'), [8]); assert.deepEqual(slot(c.doc, 1, 'D'), [8]) });
+  const c = cloud(withMeals([[0, 'D', 5]], { sfl: 13 })), net = {}, d = await device(t, { net, claude: c, plan: withMeals([[0, 'D', 5]]) }), p = await d.tab(); await connect(p); net.off = 1; await p.reload(); await connect(p); await addMeal(p, 8, 1, 'D');
+  net.off = 0; await p.clock.setSystemTime(new Date('2026-10-17T15:00:00Z')); await p.reload(); await connect(p); assert.deepEqual(slot(await stored(p, 'glp1-plan'), 1, 'D'), [8]); assert.deepEqual(slot(c.doc, 1, 'D'), [8]) });
 test('claude.ai: a newer plan from another device replaces an old one', async t => {
   const c = cloud(null), A = await (await device(t, { claude: c, plan: planOf() })).tab(); await connect(A); await addMeal(A, 5, 0, 'D'); await connect(A);
   const B = await (await device(t, { claude: c, at: '2026-10-15T15:00:00Z', plan: planOf() })).tab(); await connect(B); await addMeal(B, 8, 1, 'D'); await connect(B); await A.reload(); await connect(A);
@@ -174,6 +226,19 @@ test('claude.ai: a newer plan from another device replaces an old one', async t 
 test('claude.ai: plans saved before edit times existed still come from the cloud, not a stale device', async t => {
   const c = cloud(withMeals([[0, 'D', 5]], { sfl: 13 })), p = await (await device(t, { claude: c, plan: withMeals([[0, 'D', 8]]), ls: { 'glp1-ts': Date.parse('2026-10-13T12:00:00Z') } })).tab(); await connect(p);
   assert.deepEqual(slot(await stored(p, 'glp1-plan'), 0, 'D'), [5]); assert.equal(c.writes, 0, 'nothing uploaded'); await addMeal(p, 11, 2, 'L'); await connect(p); assert.deepEqual([slot(c.doc, 0, 'D'), slot(c.doc, 2, 'L')], [[5], [11]]) });
+async function cloudPair(t, start) { const c = cloud(start), nets = [{}, {}], [A, B] = await Promise.all(nets.map(async net => (await device(t, { net, claude: c, plan: planOf() })).tab())); await connect(A); await connect(B); return { c, nets, A, B, both: async () => [await stored(A, 'glp1-plan'), await stored(B, 'glp1-plan'), c.doc] } }
+const wake = async p => { await p.reload(); await connect(p); await connect(p) };
+test('claude.ai combine: changes made apart on two devices are all kept', async t => {
+  const x = await cloudPair(t, withMeals([[0, 'D', 5], [2, 'D', 21]], { sfl: 13 })); x.nets.forEach(n => { n.off = 1 }); await addMeal(x.A, 8, 1, 'D'); await go(x.A, 'planner'); await x.A.click('[data-rm="2|D|0"]'); await later(x.B); await addMeal(x.B, 11, 3, 'L'); await go(x.B, 'grocery'); await tick(x.B, 'chicken');
+  x.nets.forEach(n => { n.off = 0 }); await wake(x.A); await wake(x.B); await wake(x.A); for (const s of await x.both()) { assert.deepEqual([slot(s, 0, 'D'), slot(s, 1, 'D'), slot(s, 2, 'D'), slot(s, 3, 'L')], [[5], [8], [], [11]]); assert.deepEqual(Object.keys(s.chk), ['chicken']) }
+  const n = x.c.writes; await wake(x.A); await wake(x.B); assert.equal(x.c.writes, n, 'keeps saving') });
+test('claude.ai combine: edits at the same moment on two open devices are both kept', async t => {
+  const x = await cloudPair(t, withMeals([[0, 'D', 5]], { sfl: 13 })); await Promise.all([addMeal(x.A, 8, 1, 'D'), addMeal(x.B, 11, 3, 'L')]); for (let i = 0; i < 3; i++) { await connect(x.A); await connect(x.B) } for (const s of await x.both()) assert.deepEqual([slot(s, 1, 'D'), slot(s, 3, 'L')], [[8], [11]]) });
+test('claude.ai combine: a change landing in the middle of a save is folded in', async t => {
+  const x = await cloudPair(t, withMeals([[0, 'D', 5]], { sfl: 13 })); x.nets[1].off = 1; x.c.onSet = async c => { c.onSet = null; const d = structuredClone(c.doc); d.days[3].L.push(11); d.at = Date.parse('2026-10-14T15:00:30Z'); c.doc = d; await x.A.evaluate(d => window.__cb(d), d) };
+  await addMeal(x.A, 8, 1, 'D'); for (let i = 0; i < 3; i++) await connect(x.A); const [a, , c] = await x.both(); for (const s of [a, c]) assert.deepEqual([slot(s, 1, 'D'), slot(s, 3, 'L')], [[8], [11]]) });
+test('claude.ai: edits still save when the browser blocks storage', async t => {
+  const c = cloud(withMeals([[0, 'D', 5]], { sfl: 13, at: Date.parse('2026-10-14T12:00:00Z') })), d = await device(t, { claude: c }); await d.ctx.addInitScript(() => { Storage.prototype.setItem = Storage.prototype.getItem = () => { throw new Error('blocked') } }); const p = await d.tab(); await connect(p); await addMeal(p, 8, 1, 'D'); await connect(p); await connect(p); assert.deepEqual([slot(c.doc, 0, 'D'), slot(c.doc, 1, 'D')], [[5], [8]]) });
 test('claude.ai: damaged cloud data still opens', async t => {
   for (const k in DAMAGE) { const x = structuredClone(good); DAMAGE[k](x); const p = await (await device(t, { claude: cloud(x), plan: planOf() })).tab('planner'); await connect(p); assert.equal(await p.locator('[data-rm="0|D|0"]').count(), 1, k) } });
 
