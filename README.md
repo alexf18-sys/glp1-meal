@@ -18,7 +18,7 @@ Each household saves to `data/<household>.json` in this repo, so every device op
 
 ## Rebuild
 
-From the project folder: `python3 build_standalone.py` then `node render_icons.js`.
+Run `.github/source/build.sh`. The files to edit are in `.github/source/`; see the README there.
 
 ## Live site
 
@@ -39,7 +39,7 @@ Click the status line at the bottom of the sidebar ("Saved on this device · Con
 2. Repository access: Only select repositories → `alexf18-sys/glp1-meal`.
 3. Repository permissions → Contents: Read and write.
 
-Do this once on each device. The token stays in that browser only. Devices without a token still show what's saved, but their changes stay on that device. When two devices change the same person's plan, the most recent save wins.
+Do this once on each device. The token stays in that browser only. Devices without a token still show what's saved, but their changes stay on that device. When two devices change the same person's plan, the changes are combined; if both changed the same thing, the newer change wins.
 
 **This repository is public, so anyone can read the saved plans, favorites, and children's names and ages.**
 

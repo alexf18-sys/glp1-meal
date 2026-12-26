@@ -1,0 +1,69 @@
+/* ---------- vitamins & minerals panel ---------- */
+const MN=[['sf','Saturated fat','g',1],['chol','Cholesterol','mg',1],['k','Potassium','mg'],['ca','Calcium','mg'],['fe','Iron','mg'],['mg','Magnesium','mg'],['zn','Zinc','mg'],['va','Vitamin A','µg'],['vc','Vitamin C','mg'],['vd','Vitamin D','µg'],['b12','Vitamin B12','µg'],['fol','Folate','µg'],['cho','Choline','mg'],['o3','Omega-3 fats','g'],['na','Sodium','mg',1]];
+function advHtml(r){const n=r.n,ref=r.kid?kref(r.kid):DREF,f=v=>v>=100?Math.round(v):v>=10?Math.round(v*10)/10:Math.round(v*100)/100;
+ const rows=MN.filter(([k])=>ref[k]||k==='sf'||k==='chol').map(([k,nm,u,lim])=>{const v=n[k]||0,rf=ref[k],pct=rf?Math.round(v/rf*100):null;
+  return `<div class="mr${lim?' lim':''}"><span>${nm}${lim&&rf?' <small>limit</small>':''}</span><b>${f(v)} ${u}</b><i style="--w:${pct==null?0:Math.min(100,pct)}%"></i><em>${pct==null?'–':pct+'%'}</em></div>`}).join('');
+ const est=r.custom?'Estimated from the ingredients the app recognised':'Estimated from typical USDA values for each ingredient';
+ return `<details class="adv" open><summary><span>Vitamins, minerals & more</span><small>% of ${r.kid?`daily needs, ages ${STN[r.kid][2]}`:'Daily Value'}</small></summary><div class="mtab">${rows}</div>
+ <p class="fine">${est}; herbs, spices and sauces aren’t counted. Fortified foods and brands vary, so check labels.${r.kid?' Needs are US Dietary Reference Intakes for the age group.':''}</p></details>`}
+/* ---------- kid notes ---------- */
+function kidNotes(r){const o=[],s=r.kid,n=r.n,ks=r.ing.map(x=>x[0]),ref=kref(s);
+ if(s==='nb'||s==='yi')o.push(`Breast milk or formula is all ${KNAME} needs until about 6 months: no water, juice, cereal in the bottle, or honey.`);
+ if(ks.includes('breastmilk')&&['nb','yi','s1','s2'].includes(s))o.push('Breastfed babies need vitamin D drops (400 IU a day) from the first days. Ask their pediatrician which one to use.');
+ if(ks.includes('formula'))o.push('Use an iron-fortified infant formula. Never water it down or make homemade formula.');
+ if(s==='s1'||s==='s2')o.push('No honey before 12 months, and no added salt or sugar. Milk feeds stay their main food until their first birthday.');
+ if(s==='s1'&&r.type!=='Feeding')o.push('Start with 1–2 teaspoons once a day and follow their cues. They’ll work up to a few tablespoons, 2–3 times a day.');
+ if(r.al.length&&r.type!=='Feeding')o.push(`Contains ${r.al.map(a=>ALN[a]).join(', ')}: ${r.al.length>1?'common allergens':'a common allergen'}. Introduce new allergens one at a time, early in the day, and watch for hives, swelling or vomiting for 2 hours.`);
+ if(n.fe>=1&&r.type!=='Feeding')o.push(`${Math.round(n.fe*10)/10} mg iron (${Math.round(n.fe/ref.fe*100)}% of a day’s need). Serving it with fruit or vegetables rich in vitamin C helps them absorb more.`);
+ if(n.na>ref.na*.3&&r.type!=='Feeding')o.push('Sodium is on the higher side for their age: use no-salt broth and canned goods, and skip added salt.');
+ for(const x of r.kn||[])o.push(x);
+ o.push(`General guidance based on AAP, CDC and USDA advice. ${KNAME}’s pediatrician knows best.`);return o}
+/* ---------- cute kid illustrations ---------- */
+const KC={breastmilk:'#fff7ea',formula:'#fff1d4',oatcereal:'#ecdcb9',wholemilk:'#ffffff',wholeyog:'#fbf6ee',avocado:'#a9cf63',prunes:'#6b3446',pb:'#c98b4b',wwpasta:'#efc779',wwbread:'#cf9d5e',applesauce:'#f3dc9f',potato:'#efdcaa'};
+const SCOL={nb:'#ffd9e4',yi:'#ffe6cf',s1:'#fff1bd',s2:'#d9f3e5',tod:'#dbeafd',pre:'#e8defc',big:'#ffdccf'};
+const kcol=k=>KC[k]||VC[k]||PC[k]||'#f4c98a';
+function kidPlate(r){const rnd=rng(r.id*2654435761+11),o=[],bg=SCOL[r.kid]||'#ffe9ef',ks=r.ing.map(x=>x[0]).filter(k=>I[k]&&k!=='oil'&&k!=='broth'&&k!=='breastmilk'||r.type==='Feeding');
+ o.push(`<rect x="-300" y="-300" width="800" height="728" fill="${bg}"/>`);for(let i=0;i<7;i++){const x=10+rnd()*180,y=8+rnd()*112;o.push(rnd()<.5?`<circle cx="${x.toFixed(0)}" cy="${y.toFixed(0)}" r="${(2+rnd()*2).toFixed(1)}" fill="#fff" opacity=".7"/>`:`<path d="M${x.toFixed(0)} ${y.toFixed(0)}l2 4 4 .6-3 3 .7 4-3.7-2-3.7 2 .7-4-3-3 4-.6z" fill="#fff" opacity=".75"/>`)}
+ const face=(x,y,s)=>`<circle cx="${x-7*s}" cy="${y}" r="${2.2*s}" fill="#4a3350"/><circle cx="${x+7*s}" cy="${y}" r="${2.2*s}" fill="#4a3350"/><path d="M${x-4*s} ${y+5*s}q${4*s} ${4*s} ${8*s} 0" fill="none" stroke="#4a3350" stroke-width="${1.8*s}" stroke-linecap="round"/><circle cx="${x-12*s}" cy="${y+5*s}" r="${3*s}" fill="#ff9fb3" opacity=".6"/><circle cx="${x+12*s}" cy="${y+5*s}" r="${3*s}" fill="#ff9fb3" opacity=".6"/>`;
+ if(r.type==='Feeding'){const milk=kcol(r.ing[0]?.[0]),cup=r.fmtN==='Milk cup';
+  if(cup)o.push(`<path d="M76 36h48l-6 70a8 8 0 0 1-8 7H90a8 8 0 0 1-8-7z" fill="#fff" stroke="#e5d6ea" stroke-width="2"/><path d="M80 54h40l-4 50a6 6 0 0 1-6 5H90a6 6 0 0 1-6-5z" fill="${milk}"/>`+face(100,78,1));
+  else o.push(`<rect x="88" y="14" width="24" height="14" rx="7" fill="#f7c9a8"/><rect x="82" y="26" width="36" height="9" rx="3" fill="#b9a5e8"/><rect x="78" y="34" width="44" height="80" rx="14" fill="#fff" stroke="#e5d6ea" stroke-width="2"/><rect x="81" y="52" width="38" height="59" rx="11" fill="${milk}"/>`+[48,62,76,90].map(y=>`<path d="M80 ${y}h8" stroke="#d7c7e3" stroke-width="2"/>`).join('')+face(100,82,1));
+  o.push(`<path d="M150 30c0-5 7-5 7 0 0-5 7-5 7 0 0 5-7 9-7 11 0-2-7-6-7-11z" fill="#ff8fab"/>`)}
+ else if(r.type==='Purée'||r.fm==='oats'||r.fm==='parfait'||r.fm==='soup'){const c=kcol(ks.find(k=>!['breastmilk','formula','wholemilk'].includes(k))||ks[0]),c2=ks[1]?kcol(ks[1]):c;
+  o.push(`<ellipse cx="100" cy="112" rx="56" ry="7" fill="#000" opacity=".07"/><path d="M42 58h116a58 54 0 0 1-116 0z" fill="#fff" stroke="#eadff0" stroke-width="2"/><ellipse cx="100" cy="58" rx="58" ry="14" fill="${c}"/>`);
+  if(c2!==c)o.push(`<path d="M62 58q20-10 38 0t38 0" fill="none" stroke="${c2}" stroke-width="7" stroke-linecap="round" opacity=".9"/>`);
+  o.push(`<ellipse cx="82" cy="54" rx="14" ry="4" fill="#fff" opacity=".35"/>`+face(100,84,1.1)+`<rect x="130" y="20" width="8" height="46" rx="4" transform="rotate(28 134 43)" fill="#ffb4c6"/><ellipse cx="146" cy="22" rx="9" ry="12" transform="rotate(28 146 22)" fill="#ffb4c6"/>`)}
+ else{o.push(`<circle cx="100" cy="66" r="54" fill="#fff" stroke="#eadff0" stroke-width="2"/><path d="M100 66V14M100 66l45 26M100 66l-45 26" stroke="#f1e6f3" stroke-width="4"/>`);
+  const secs=[[100,40],[124,82],[76,82]],ff=ks.slice(0,3);ff.forEach((k,i)=>{const [cx,cy]=secs[i],c=kcol(k);for(let j=0;j<8;j++){const a=rnd()*6.283,d=Math.sqrt(rnd())*13;o.push(`<circle cx="${(cx+Math.cos(a)*d).toFixed(1)}" cy="${(cy+Math.sin(a)*d).toFixed(1)}" r="${(4+rnd()*2.5).toFixed(1)}" fill="${c}" stroke="#00000010"/>`)}});
+  o.push(`<g transform="translate(150 26)"><circle r="13" fill="#ffe08a"/>${face(0,-1,.5)}</g>`)}
+ return `<svg class="pl" viewBox="0 0 200 128" preserveAspectRatio="xMidYMid meet" aria-hidden="true">${o.join('')}</svg>`}
+/* ---------- profile switcher ---------- */
+if(FAMILY){const bar=document.querySelector('.bar'),w=document.createElement('div');w.className='who';w.setAttribute('role','group');w.setAttribute('aria-label','Whose meals');
+ w.innerHTML=[['sa',HH.name],...KIDS.map(k=>[k.id,k.name])].map(([k,n])=>`<button type="button" data-p="${k}" aria-pressed="${k===PROF}">${k!=='sa'?'<i>♥</i>':''}${esc(n)}</button>`).join('')+`<button type="button" class="kset" id="kset" aria-label="${KIDS.length?'Manage children':'Add a child'}" title="${KIDS.length?'Manage children':'Add a child'}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>${KIDS.length?'':'<span>Add a child</span>'}</button>`;
+ bar.insertBefore(w,$('openPal'));w.addEventListener('click',e=>{if(e.target.closest('#kset'))return showKids();const b=e.target.closest('[data-p]');if(!b||b.dataset.p===PROF)return;try{localStorage.setItem(LS+'profile',b.dataset.p)}catch(x){}location.reload()});
+ const br=document.querySelector('.brand');br.querySelector('b').textContent=HH.title;br.querySelector('small').textContent=KID?`${KNAME}’s menu`:HH.name;
+ if(KID)br.querySelector('svg').outerHTML='<svg width="34" height="34" viewBox="0 0 40 40" aria-hidden="true"><circle cx="10" cy="10" r="7" fill="#f7b7c8"/><circle cx="30" cy="10" r="7" fill="#f7b7c8"/><circle cx="20" cy="22" r="16" fill="#ffe3ea"/><circle cx="14" cy="20" r="2" fill="#4a3350"/><circle cx="26" cy="20" r="2" fill="#4a3350"/><ellipse cx="20" cy="27" rx="5" ry="4" fill="#fff"/><circle cx="20" cy="25.5" r="1.6" fill="#4a3350"/><circle cx="10" cy="26" r="2.5" fill="#ff9fb3" opacity=".6"/><circle cx="30" cy="26" r="2.5" fill="#ff9fb3" opacity=".6"/></svg>';
+ document.querySelector('#openPal span').textContent=KID?`Search ${KNAME}’s foods or jump anywhere`:'Search recipes or jump anywhere';if(KID)$('q').placeholder='Search “sweet potato”, “iron-rich”, “finger food”, “freezer”…'}
+/* ---------- manage children (family edition) ---------- */
+function showKids(){let list=KIDS.map(k=>({...k,age:(()=>{const a=lsGet(`${LS}${k.id}-age`);return STN[a]?a:'nb'})()}));
+ let d=$('kidsdlg');if(!d){d=document.createElement('div');d.className='dlg';d.id='kidsdlg';d.setAttribute('role','dialog');d.setAttribute('aria-modal','true');d.setAttribute('aria-labelledby','kdt');document.body.append(d)}
+ const draw=()=>{d.innerHTML=`<div class="ardlg kdlg"><div class="arh"><h2 id="kdt">Children</h2><button type="button" class="ib" data-kx aria-label="Close"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg></button></div>
+ <p class="arp">${list.length?`Rename or remove a child, set their age, or add another. Each extra child can have their own favorites, planner and grocery list, or share ${esc(list[0].name||'the first child')}’s.`:`No children yet. ${esc(HH.name)}’s meals work on their own; add a child any time to get baby-to-kid foods, their own planner and grocery list.`}</p>
+ ${list.map((k,i)=>`<div class="krow" data-i="${i}"><label class="fld"><span>Name</span><input data-f="name" value="${esc(k.name)}" maxlength="30" placeholder="Child’s name"></label>
+  <label class="fld"><span>Age</span><select data-f="age">${ST.map(([s,n,a])=>`<option value="${s}"${s===k.age?' selected':''}>${n} · ${a}</option>`).join('')}</select></label>
+  ${i?`<label class="chk"><input type="checkbox" data-f="own"${k.own?' checked':''}> Own favorites, planner & grocery list</label>`:'<p class="fine">First child: always has their own favorites, planner and list.</p>'}<button type="button" class="btn sm" data-krm="${i}">Remove</button></div>`).join('')}
+ <p class="arerr" id="kerr" role="alert"></p>
+ <div class="row"><button type="button" class="btn pri" data-ksave>Save</button><button type="button" class="btn" data-kadd>＋ Add a child</button></div></div>`};
+ const read=()=>{for(const row of d.querySelectorAll('.krow')){const k=list[+row.dataset.i];k.name=row.querySelector('[data-f=name]').value.trim();k.age=row.querySelector('[data-f=age]').value;const o=row.querySelector('[data-f=own]');if(o)k.own=o.checked}};
+ d.onclick=e=>{if(e.target===d||e.target.closest('[data-kx]')){d.hidden=true;return}
+  if(e.target.closest('[data-kadd]')){read();let n=1;while(list.some(k=>k.id==='k'+n))n++;list.push({id:'k'+n,name:'',own:true,age:'nb'});draw();[...d.querySelectorAll('.krow [data-f=name]')].pop().focus();return}
+  const rm=e.target.closest('[data-krm]');if(rm){read();const k=list[+rm.dataset.krm];if(k.name&&!confirm(`Remove ${k.name}? Their planner and favorites stay saved, but they won’t show until you add them again.`))return;list.splice(+rm.dataset.krm,1);draw();return}
+  if(e.target.closest('[data-ksave]')){read();if(list.some(k=>!k.name)){$('kerr').textContent='Give every child a name.';return}
+   try{localStorage.setItem(LS+'kids',JSON.stringify(list.map(({id,name,own},i)=>({id,name,own:!i||own}))));for(const k of list)localStorage.setItem(`${LS}${k.id}-age`,k.age);localStorage.setItem(LS+'kids-ts',Date.now());
+    if(PROF!=='sa'&&!list.some(k=>k.id===PROF))localStorage.setItem(LS+'profile','sa')}catch(x){}
+   (typeof ghSync==='function'?ghSync().catch(()=>{}):Promise.resolve()).finally(()=>location.reload())}};
+ draw();d.hidden=false;(d.querySelector('[data-f=name]')||d.querySelector('[data-kadd]')).focus()}
+/* ---------- kitchen staples (hidden from the grocery list when ticked) ---------- */
+const STK=new Set(['oil','butter','flour','sugar','honey','soysauce']);
+const STRE=/\b(salt|pepper|five-spice|mustard|seasoning|vinegar|cayenne|chili flakes|chili powder|cinnamon|cornstarch|dried|garam masala|garlic powder|onion powder|ground (coriander|cumin)|cumin|herbes de provence|honey|paprika|ras el hanout|oil|sesame seeds|soy sauce|tamari|fish sauce|hot sauce|sriracha|sumac|turmeric|za'atar|tomato paste|water|vanilla|baking (soda|powder)|spices?|oregano|thyme|nutmeg|bay leaf|bay leaves)\b/i;
+const isStaple=it=>it.key==='salt'||(it.key.startsWith('f:')?STRE.test(it.key.slice(2).split('|')[0])&&!/\b(fresh|chopped|minced|sliced|juice|zest)\b/i.test(it.key):it.key.startsWith('c:')?(()=>{const p=parseIng(it.key.slice(2));return p.k?STK.has(p.k):STRE.test(it.key)})():STK.has(it.key));

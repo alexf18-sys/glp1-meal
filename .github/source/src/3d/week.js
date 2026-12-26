@@ -1,0 +1,20 @@
+/* Meal planner: seven small tables on a big wheel, the chosen day in front. */
+import {T,Tweens,ease,lerp,clamp,calm,makeDish,emptyPlate,sun,ground,loadThumbs} from './core.js';
+export class WeekView{
+ constructor(){this.scene=new T.Scene();this.cam=new T.PerspectiveCamera(26,1,.1,90);this.tw=new Tweens();this.t=0;this.a=0;this.labels=[];this.light=sun(this.scene,{size:9,x:-6,y:9,z:5});ground(this.scene);
+  this.days=[...Array(7)].map((_,i)=>{const g=new T.Group();const d=new T.Mesh(new T.LatheGeometry([[0,0],[1.42,0],[1.5,.05],[1.46,.12],[0,.12]].map(p=>new T.Vector2(...p)),64),new T.MeshPhysicalMaterial({roughness:.35,clearcoat:.6,clearcoatRoughness:.2,envMapIntensity:.5}));d.castShadow=d.receiveShadow=true;g.add(d);this.scene.add(g);
+   const u={p:{value:0},a:{value:new T.Color()},b:{value:new T.Color()}},r=new T.Mesh(new T.RingGeometry(1.3,1.38,96,1),new T.ShaderMaterial({uniforms:u,transparent:true,vertexShader:'varying vec2 q;void main(){q=position.xy;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',fragmentShader:'uniform float p;uniform vec3 a,b;varying vec2 q;void main(){float t=fract(atan(q.x,q.y)/6.2831853+1.);float on=p<=0.?0.:1.-smoothstep(p-.003,p+.003,t);gl_FragColor=vec4(mix(b,a,on),mix(.25,1.,on));\n#include <colorspace_fragment>\n}'}));r.material.toneMapped=false;r.rotation.x=-Math.PI/2;r.position.y=.124;g.add(r);return{g,d,u,slots:[],sig:[]}})}
+ colors(c){this.days.forEach(d=>{d.d.material.color.set(c.disc);d.u.a.value.set(c.g[0]);d.u.b.value.set(c.track)});this.light.s.color.set(c.sun);this.light.s.intensity=c.i;this.light.h.intensity=c.fill;this.scene.environmentIntensity=c.env}
+ async set(days,sel){const first=!this.set1;this.set1=true;this.sel(sel,first);await loadThumbs();
+  days.forEach((day,i)=>{const D=this.days[i],a=D.u.p.value;this.tw.add(.9,k=>D.u.p.value=lerp(a,clamp(day.p),k),{e:ease.out});
+   day.slots.forEach(async(l,s)=>{const d=l[0],sig=d?d.id+'':'-';if(D.sig[s]===sig)return;D.sig[s]=sig;const o=d?await makeDish(d,{rings:26,segs:56,thumb:true}).catch(()=>emptyPlate()):emptyPlate();if(D.sig[s]!==sig){o.dispose?.();return}const old=D.slots[s];D.slots[s]=o;o.scale.setScalar(.5);o.position.set(s%2?.58:-.58,3,s<2?-.55:.55);o.visible=calm;D.g.add(o);const dl=(first?.3:0)+i*.05+s*.05;
+    if(old)this.tw.add(.4,k=>{old.position.y=.12+k*2.6;old.rotation.z=k*3;old.scale.setScalar(Math.max(.001,.5*(1-k)))},{delay:dl,e:ease.in,done:()=>{D.g.remove(old);old.dispose?.()}});
+    this.tw.add(.7,k=>{o.visible=true;o.position.y=lerp(3,.12,k);o.rotation.y=(1-k)*3},{delay:dl+(old?.2:0),e:ease.bounce})})})}
+ sel(i,now){if(i===this.i)return;this.i=i;let b=i;const a=this.a;while(b-a>3.5)b-=7;while(b-a<-3.5)b+=7;if(now)this.a=b;else this.tw.add(.9,k=>this.a=lerp(a,b,k),{e:ease.io})}
+ resize(w,h){const a=w/h;this.gap=3.05;this.lz=a<2?1.05:.35;this.d=a<2?13.5/Math.min(1,a/1.5):Math.max(15,45/a);this.cam.fov=25}
+ point(x,y){this.tx=x;this.ty=y}
+ update(dt){this.t+=dt;this.tw.step(dt);this.px=(this.px||0)+((this.tx||0)-(this.px||0))*Math.min(1,dt*4);const v=new T.Vector3();
+  this.days.forEach((D,i)=>{let q=((i-this.a)%7+10.5)%7-3.5;const m=Math.abs(q),f=clamp(1-m/3),edge=clamp((3.5-m)*4);D.g.position.set(Math.sign(q)*(m<1?m*this.gap:this.gap+(m-1)*this.gap*.76),0,.75-m*m*.2);D.g.scale.setScalar(Math.max(.001,(.72+.5*Math.max(0,1-m)+.08*f)*edge));D.f=f;
+   const el=this.labels[i];if(el){v.copy(D.g.position);v.z+=1.6*D.g.scale.x;v.project(this.cam);el.style.transform=`translate(${((v.x*.5+.5)*this.w).toFixed(1)}px,${((-v.y*.5+.5)*this.h).toFixed(1)}px) translate(-50%,0) scale(${(.88+f*.2).toFixed(3)})`;el.style.opacity=edge.toFixed(2)}});
+  const e=.62,d=this.d,a=this.px*.07;this.cam.position.set(Math.sin(a)*d*Math.cos(e),Math.sin(e)*d,Math.cos(a)*Math.cos(e)*d);this.cam.lookAt(0,-.1,this.lz)}
+ hit(x,y){const r=this.ray??=new T.Raycaster();r.setFromCamera(new T.Vector2(x/this.w*2-1,1-y/this.h*2),this.cam);const q=new T.Vector3();if(!r.ray.intersectPlane(new T.Plane(new T.Vector3(0,1,0),-.2),q))return -1;let b=-1,bd=9;this.days.forEach((D,i)=>{const s=q.distanceTo(D.g.position)/D.g.scale.x;if(s<1.55&&s<bd){b=i;bd=s}});return b}}
